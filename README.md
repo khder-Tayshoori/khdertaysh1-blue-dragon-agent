@@ -4,7 +4,7 @@
 
 Blue Dragon is a Rust coding agent for the terminal. Open it in your project to trace a function, review a change, or investigate what a page does in the browser. The terminal shows the proposed diff before you approve a file edit.
 
-[![Release](https://img.shields.io/github/v/release/khdertaysh1/khdertaysh1-blue-dragon-agent)](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/releases/latest) [![CI](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/khder-Tayshoori/khdertaysh1-blue-dragon-agent)](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/releases/latest) [![CI](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## Quick Start
 
@@ -13,16 +13,16 @@ Open a terminal in the project folder you want Blue Dragon to work in. These com
 **Linux x64, macOS on Apple Silicon, or Android ARM64 in Termux** (Bash and curl)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/khdertaysh1/khdertaysh1-blue-dragon-agent/v1.1.14.4/scripts/start.sh | bash
+curl -fsSL https://raw.githubusercontent.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/abe9bc3a5ab8ec6a7f3a961fd376961cafea399c/scripts/start.sh | bash
 ```
 
 **Windows x64** (PowerShell)
 
 ```powershell
-& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/khdertaysh1/khdertaysh1-blue-dragon-agent/v1.1.14.4/scripts/start.ps1').Content))
+& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/abe9bc3a5ab8ec6a7f3a961fd376961cafea399c/scripts/start.ps1').Content))
 ```
 
-The release includes platform binaries, SHA-256 checksums and browser extensions. For a first session on your phone, follow the Termux walkthrough. [Downloads](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/releases/tag/v1.1.14.4) · [Termux walkthrough](docs/FIRST_SESSION.md) · [Install and update](docs/INSTALL.md)
+The release includes platform binaries, SHA-256 checksums and browser extensions. For a first session on your phone, follow the Termux walkthrough. [Downloads](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/releases/tag/v1.1.14.4) · [Termux walkthrough](docs/FIRST_SESSION.md) · [Install and update](docs/INSTALL.md)
 
 ## Graphical workspace
 

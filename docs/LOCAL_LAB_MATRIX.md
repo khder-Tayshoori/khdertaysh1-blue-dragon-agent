@@ -1,6 +1,6 @@
 # Opt-in local web lab matrix
 
-This matrix exercises a separate checkout of `khdertaysh1/Between-Bytes-Web-Labs` pinned to `c396c90f2e7ed080f71368ce9edb5cd630098b09`. It does not clone, edit, push, or publish that repository. Run only against this reviewed synthetic lab revision. The tracked checkout must be clean.
+This matrix exercises a separate checkout of `khder-Tayshoori/Between-Bytes-Web-Labs` pinned to `c396c90f2e7ed080f71368ce9edb5cd630098b09`. It does not clone, edit, push, or publish that repository. Run only against this reviewed synthetic lab revision. The tracked checkout must be clean.
 
 ```sh
 python3 scripts/lab_matrix.py /absolute/path/to/blue-dragon --lab /absolute/path/to/Between-Bytes-Web-Labs

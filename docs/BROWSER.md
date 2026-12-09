@@ -50,7 +50,7 @@ The launched browser uses a new temporary profile; it does not reuse personal co
 
 ## Firefox / Chromium extension
 
-Download `blue-dragon-browser-firefox.xpi` or `blue-dragon-browser-chromium.zip` from the same [release](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/releases) as the executable. Checksums are in `SHA256SUMS.txt`.
+Download `blue-dragon-browser-firefox.xpi` or `blue-dragon-browser-chromium.zip` from the same [release](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/releases) as the executable. Checksums are in `SHA256SUMS.txt`.
 
 For **desktop developer testing**, unpack the XPI/ZIP and load `manifest.json` from Firefox's `about:debugging` → This Firefox → Load Temporary Add-on. Chromium developer mode loads the unpacked directory via `chrome://extensions`; browsers may restrict developer extensions by policy. Firefox temporary extensions disappear on restart. This is not a signed store installation.
 

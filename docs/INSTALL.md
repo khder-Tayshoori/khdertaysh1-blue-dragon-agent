@@ -6,7 +6,7 @@ Use the [one-line command for your platform](../README.md#quick-start) from the 
 
 ## Native installer candidates
 
-For Debian/Ubuntu amd64 and Apple Silicon macOS, open a completed CI run and look under **Artifacts** for `native-installer-Linux-X64` or `native-installer-macOS-ARM64`. Extract the downloaded ZIP to get the Debian package or unsigned macOS installer. The quick-start commands above use the release binaries. [CI runs](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml)
+For Debian/Ubuntu amd64 and Apple Silicon macOS, open a completed CI run and look under **Artifacts** for `native-installer-Linux-X64` or `native-installer-macOS-ARM64`. Extract the downloaded ZIP to get the Debian package or unsigned macOS installer. The quick-start commands above use the release binaries. [CI runs](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml)
 
 ## Start again
 
@@ -25,7 +25,7 @@ To check which version is installed, replace `--provider free tui` with `--versi
 On Termux, Linux and macOS, the [Unix installer](../scripts/install.sh) supports a specific release tag, a custom directory and a rollback copy. It requires Bash, curl, jq and a SHA-256 utility. To install this release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/khdertaysh1/khdertaysh1-blue-dragon-agent/v1.1.14.4/scripts/install.sh | bash -s -- --version v1.1.14.4
+curl -fsSL https://raw.githubusercontent.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/abe9bc3a5ab8ec6a7f3a961fd376961cafea399c/scripts/install.sh | bash -s -- --version v1.1.14.4
 ```
 
 Omitting `--version` selects the first compatible published release in GitHub's release list, which can include prereleases. The pinned quick-start command always selects the version in its URL.
@@ -33,12 +33,12 @@ Omitting `--version` selects the first compatible published release in GitHub's 
 On Windows, the [PowerShell installer](../scripts/install.ps1) downloads the x64 executable and prints its version. Run this in PowerShell:
 
 ```powershell
-& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/khdertaysh1/khdertaysh1-blue-dragon-agent/v1.1.14.4/scripts/install.ps1').Content))
+& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/abe9bc3a5ab8ec6a7f3a961fd376961cafea399c/scripts/install.ps1').Content))
 ```
 
 ## Use an earlier version
 
-When `install.sh` replaces an existing Unix installation with different bytes, it saves the old executable as `blue-dragon.previous` alongside the new one. In Termux, use `"$PREFIX/bin/blue-dragon.previous" --version` to check that copy. For Windows or an installation made with the Unix quick-start script `start.sh`, use the desired release download to roll back. You can also select a specific version from [published releases](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/releases).
+When `install.sh` replaces an existing Unix installation with different bytes, it saves the old executable as `blue-dragon.previous` alongside the new one. In Termux, use `"$PREFIX/bin/blue-dragon.previous" --version` to check that copy. For Windows or an installation made with the Unix quick-start script `start.sh`, use the desired release download to roll back. You can also select a specific version from [published releases](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/releases).
 
 ## Developer / old source checkout
 
@@ -47,7 +47,7 @@ When `install.sh` replaces an existing Unix installation with different bytes, i
 For a clean developer clone:
 
 ```bash
-git clone https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent.git
+git clone https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent.git
 cd khdertaysh1-blue-dragon-agent
 cargo build --locked --release
 ./target/release/blue-dragon --version
@@ -56,7 +56,7 @@ cargo build --locked --release
 For an older checkout where Cargo generated an untracked lockfile, use the source updater from the repository's current main version:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/khdertaysh1/khdertaysh1-blue-dragon-agent/main/scripts/update-source.sh | bash
+curl -fsSL https://raw.githubusercontent.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/main/scripts/update-source.sh | bash
 ```
 
 It verifies the configured repository, refuses tracked local edits, fetches main, preserves an untracked Cargo.lock in a unique application-data backup, switches/fast-forwards without forcing, and builds with `--locked`. It never resets, cleans, stashes or deletes source changes. Unrelated untracked conflicts or divergent local commits stop rather than overwrite user work. Regular users can instead install the binary and leave their old checkout intact.

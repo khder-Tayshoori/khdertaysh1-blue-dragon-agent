@@ -8,7 +8,7 @@ import tempfile
 
 installer = Path("scripts/install.sh").resolve()
 tag = os.environ.get("TEST_RELEASE_TAG", "v" + Path("VERSION").read_text().strip())
-repo = "khdertaysh1/khdertaysh1-blue-dragon-agent"
+repo = "khder-Tayshoori/khdertaysh1-blue-dragon-agent"
 
 
 def executable(path, text):

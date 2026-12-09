@@ -27,12 +27,12 @@ Restores the coding, browser and source-review behavior of dc53e39. Local qualif
 
 From your project folder, install and start on Linux x64, macOS ARM64 or Android ARM64 (Termux):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/khdertaysh1/khdertaysh1-blue-dragon-agent/v1.1.14.1/scripts/start.sh | bash
+curl -fsSL https://raw.githubusercontent.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/v1.1.14.1/scripts/start.sh | bash
 ```
 
 On Windows x64 in PowerShell:
 ```powershell
-& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/khdertaysh1/khdertaysh1-blue-dragon-agent/v1.1.14.1/scripts/start.ps1').Content))
+& ([scriptblock]::Create((Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/v1.1.14.1/scripts/start.ps1').Content))
 ```
 
 ## 1.1.14.0
@@ -74,7 +74,7 @@ Android is cross-compiled. Physical-device verification and live-provider reliab
 ## 1.1.9.0 — unreleased candidate
 
 Review and final platform/browser CI are pending. The published baseline remains
-[0.9.0-alpha.6](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/releases/tag/v0.9.0-alpha.6).
+[0.9.0-alpha.6](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/releases/tag/v0.9.0-alpha.6).
 The installer does not deliver these changes until a release is published.
 
 ### Changes

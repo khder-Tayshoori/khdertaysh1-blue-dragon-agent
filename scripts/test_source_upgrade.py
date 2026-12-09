@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as temp:
     # Prove this fixture actually exhibits the reported failure.
     failed = command(["git", "switch", "main"], checkout, ok=False)
     assert "Cargo.lock" in failed.stderr
-    public = "https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent.git"
+    public = "https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent.git"
     command(["git", "remote", "set-url", "origin", public], checkout)
     command(["git", "config", f"url.{upstream.as_uri()}.insteadOf", public], checkout)
     tools = root / "tools"
@@ -55,6 +55,18 @@ chmod +x target/release/blue-dragon
     assert (checkout / "Cargo.lock").read_text() == "upstream tracked lock\n"
     backups = list(state.glob("blue-dragon/source-backups/*/Cargo.lock"))
     assert len(backups) == 1 and backups[0].read_text() == "user-generated-lock\n"
+    # Clones created before the owner rename must fetch only from the current owner.
+    legacy = "khdertaysh1/khdertaysh1-blue-dragon-agent"
+    ssh = "git@github.com:khder-Tayshoori/khdertaysh1-blue-dragon-agent.git"
+    command(["git", "config", "--add", f"url.{upstream.as_uri()}.insteadOf", ssh], checkout)
+    offline = dict(env, GIT_ALLOW_PROTOCOL="file")
+    for previous in (f"https://github.com/{legacy}", f"https://github.com/{legacy}.git", f"git@github.com:{legacy}.git"):
+        command(["git", "remote", "set-url", "origin", previous], checkout)
+        assert "blue-dragon 0.4.0-alpha.4" in command(["bash", str(updater)], checkout, offline).stdout
+        assert command(["git", "config", "--get", "remote.origin.url"], checkout).stdout.strip() == previous
+    command(["git", "remote", "set-url", "origin", "https://github.com/unrelated/khdertaysh1-blue-dragon-agent.git"], checkout)
+    assert "not the expected" in command(["bash", str(updater)], checkout, offline, ok=False).stderr
+    command(["git", "remote", "set-url", "origin", public], checkout)
     # Never discard a tracked local edit, even if it prevents the upgrade.
     (checkout / "Cargo.toml").write_text("local development changes\n")
     result = command(["bash", str(updater)], checkout, env, ok=False)
