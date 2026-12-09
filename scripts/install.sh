@@ -2,7 +2,7 @@
 # Install/update a published binary. Never checks out or builds a repository.
 set -euo pipefail
 
-repo='khdertaysh1/khdertaysh1-blue-dragon-agent'
+repo='khder-Tayshoori/khdertaysh1-blue-dragon-agent'
 api="https://api.github.com/repos/$repo"
 requested=''
 bin_dir=''

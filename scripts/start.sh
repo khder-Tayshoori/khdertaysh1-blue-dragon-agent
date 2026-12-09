@@ -2,7 +2,7 @@
 # Install the pinned release and launch its interactive terminal.
 set -euo pipefail
 tag=v1.1.14.4
-assets="https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/releases/download/$tag"
+assets="https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/releases/download/$tag"
 if [[ ${PREFIX:-} == */com.termux/files/usr ]]; then
   [[ $(uname -m) == aarch64 ]] || { echo 'Android ARM64 required' >&2; exit 1; }
   target=android-arm64

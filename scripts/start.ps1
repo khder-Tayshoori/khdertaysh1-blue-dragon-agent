@@ -1,7 +1,7 @@
 param([switch]$VersionOnly)
 $ErrorActionPreference = 'Stop'
 $tag = 'v1.1.14.4'
-$assets = "https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/releases/download/$tag"
+$assets = "https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/releases/download/$tag"
 $name = 'blue-dragon-windows-x64.exe'
 $dir = Join-Path $env:LOCALAPPDATA 'BlueDragon\bin'
 [void][IO.Directory]::CreateDirectory($dir)
