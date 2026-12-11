@@ -49,6 +49,8 @@ fn handle(stream: &mut TcpStream, host: &str, token: &str, client: &Client) -> R
     }
     let (mime, body) = match (req.method, req.path) {
         (Some("GET"), Some("/")) => ("text/html; charset=utf-8", include_str!("index.html")),
+        (Some("GET"), Some("/core.js")) => ("application/javascript", include_str!("core.js")),
+        (Some("GET"), Some("/studio.js")) => ("application/javascript", include_str!("studio.js")),
         (Some("GET"), Some("/app.js")) => ("application/javascript", include_str!("app.js")),
         (Some("GET"), Some("/app.css")) => ("text/css", include_str!("app.css")),
         (Some("POST"), Some("/api")) => {

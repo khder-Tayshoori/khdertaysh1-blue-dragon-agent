@@ -12,9 +12,15 @@ const KEEP: usize = 64;
 
 pub fn command(line: &str) -> bool {
     matches!(line, "/history" | "/undo")
-        || ["/checkpoint ", "/diff ", "/restore ", "/undo ", "/skills install "]
-            .iter()
-            .any(|prefix| line.starts_with(prefix))
+        || [
+            "/checkpoint ",
+            "/diff ",
+            "/restore ",
+            "/undo ",
+            "/skills install ",
+        ]
+        .iter()
+        .any(|prefix| line.starts_with(prefix))
 }
 
 pub fn directory(sessions: &Path, root: &Path) -> Result<PathBuf> {
@@ -74,7 +80,11 @@ pub fn capture(dir: &Path, path: &str, text: &str, reason: &str) -> Result<Value
     let now = chrono::Utc::now();
     let mut salt = [0; 4];
     getrandom::fill(&mut salt).map_err(|e| anyhow::anyhow!("{e}"))?;
-    let id = format!("{:016x}{:08x}", now.timestamp_micros(), u32::from_le_bytes(salt));
+    let id = format!(
+        "{:016x}{:08x}",
+        now.timestamp_micros(),
+        u32::from_le_bytes(salt)
+    );
     let mut item = json!({"id":id,"at":now,"path":path,"reason":reason,
         "sha256":hash(text.as_bytes()),"content":text});
     write(dir, &id, &item)?;
@@ -117,7 +127,10 @@ pub fn request(
             fs::create_dir_all(&dir)?;
             let _lock = crate::session::lock(&dir, "journal")?;
             let current = notes(&dir)?;
-            ensure!(current["revision"] == data["revision"], "Reload notes first");
+            ensure!(
+                current["revision"] == data["revision"],
+                "Reload notes first"
+            );
             let revision = current["revision"].as_u64().context("Invalid notes")? + 1;
             let value = json!({"revision":revision,"text":text});
             write(&dir, "notes.json", &value)?;
@@ -161,8 +174,15 @@ pub fn request(
             };
             let path = field(&item, "path")?;
             let file = tools.read_file(path)?;
-            ensure!(file["sha256"] == data["expected"], "File changed. Reload first");
-            tools.write_file_checked(path, field(&item, "content")?, Some(field(&file, "content")?))
+            ensure!(
+                file["sha256"] == data["expected"],
+                "File changed. Reload first"
+            );
+            tools.write_file_checked(
+                path,
+                field(&item, "content")?,
+                Some(field(&file, "content")?),
+            )
         }
         "skills" => crate::skills::list(sessions),
         "guide" => Ok(json!({"text":crate::skills::load(sessions,field(data,"name")?)?})),
@@ -210,8 +230,10 @@ pub fn local(model: &str, prompt: &str, pictures: &[String]) -> Result<Value> {
     ensure!(r["done"] == true, "Incomplete local response");
     let n = r["eval_count"].as_f64().unwrap_or_default();
     let ns = r["eval_duration"].as_f64().unwrap_or_default();
-    Ok(json!({"text":field(&r,"response")?,"input":r["prompt_eval_count"],
-        "output":r["eval_count"],"tokens_per_second":(ns>0.0).then(||n*1e9/ns)}))
+    Ok(
+        json!({"text":field(&r,"response")?,"input":r["prompt_eval_count"],
+        "output":r["eval_count"],"tokens_per_second":(ns>0.0).then(||n*1e9/ns)}),
+    )
 }
 
 #[cfg(test)]

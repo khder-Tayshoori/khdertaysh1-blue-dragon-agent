@@ -83,7 +83,10 @@ pub fn diagnostics(
     report: &Value,
 ) -> Result<Value> {
     let path = path.canonicalize()?;
-    ensure!(path.starts_with(root.canonicalize()?), "Source outside workspace");
+    ensure!(
+        path.starts_with(root.canonicalize()?),
+        "Source outside workspace"
+    );
     let matches_source =
         |candidate: &std::path::Path| root.join(candidate).canonicalize().is_ok_and(|p| p == path);
     let mut positions = Vec::new();

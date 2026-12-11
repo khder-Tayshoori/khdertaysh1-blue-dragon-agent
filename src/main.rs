@@ -272,7 +272,10 @@ fn run() -> Result<()> {
         offline: true,
     }) = &args.command
     {
-        let root = args.root.unwrap_or_else(|| PathBuf::from(".")).canonicalize()?;
+        let root = args
+            .root
+            .unwrap_or_else(|| PathBuf::from("."))
+            .canonicalize()?;
         anyhow::ensure!(root.is_dir(), "Choose a workspace directory");
         let model = args.model.unwrap_or_else(|| "local".into());
         let mut settings = Settings::new(root, "http://127.0.0.1:11434/v1".into(), model)?;
@@ -753,7 +756,9 @@ fn run() -> Result<()> {
                             }
                             cmd if studio::command(cmd) => {
                                 match agent.studio_command(cmd) {
-                                    Ok(value) => println!("{}", serde_json::to_string_pretty(&value)?),
+                                    Ok(value) => {
+                                        println!("{}", serde_json::to_string_pretty(&value)?)
+                                    }
                                     Err(error) => eprintln!("{error:#}"),
                                 }
                                 continue;

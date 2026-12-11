@@ -316,13 +316,11 @@ fn spawn(
                     let _ = reply.send(agent.studio_request(&op, &data));
                     continue;
                 }
-                Work::Studio(op, data, None) => {
-                    agent.studio_request(&op, &data).map(|receipt| {
-                        let mut v = display.lock().unwrap();
-                        v.row("Editor", &receipt.to_string());
-                        v.receipt = receipt;
-                    })
-                }
+                Work::Studio(op, data, None) => agent.studio_request(&op, &data).map(|receipt| {
+                    let mut v = display.lock().unwrap();
+                    v.row("Editor", &receipt.to_string());
+                    v.receipt = receipt;
+                }),
                 Work::Local(model, prompt, pictures) => {
                     crate::studio::local(&model, &prompt, &pictures).map(|mut receipt| {
                         let mut v = display.lock().unwrap();

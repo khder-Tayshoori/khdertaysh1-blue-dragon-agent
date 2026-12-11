@@ -428,9 +428,11 @@ impl Agent {
                 return Ok(self.code_index.diagram());
             }
             let r = &self.session.last_report;
-            return Ok(json!({"checks":self.check_status(),"status":r["task_status"],
+            return Ok(
+                json!({"checks":self.check_status(),"status":r["task_status"],
                 "finished":r["finished"],"cancelled":r["cancelled"],"context":r["context"],
-                "plan":self.session.plan,"coverage":self.code_index.coverage}));
+                "plan":self.session.plan,"coverage":self.code_index.coverage}),
+            );
         }
         if op == "catalog" {
             return Ok(json!(crate::skills::CATALOG));
@@ -454,7 +456,10 @@ impl Agent {
         let (cmd, arg) = line.split_once(' ').unwrap_or((line, ""));
         let arg = arg.trim();
         match cmd {
-            "/skills" => self.studio_request("install", &json!({"name":arg.trim_start_matches("install ")})),
+            "/skills" => self.studio_request(
+                "install",
+                &json!({"name":arg.trim_start_matches("install ")}),
+            ),
             "/history" => self.studio_request("history", &Value::Null),
             "/checkpoint" => {
                 let v = self.studio_request("checkpoint", &json!({"path":arg}))?;
@@ -467,16 +472,26 @@ impl Agent {
             }
             "/restore" | "/undo" => {
                 let history = self.studio_request("history", &Value::Null)?;
-                let item = history.as_array().unwrap().iter().find(|v| {
-                    if cmd == "/undo" {
-                        v["reason"] == "before edit" && (arg.is_empty() || v["path"] == arg)
-                    } else {
-                        v["id"] == arg
-                    }
-                }).context("No matching checkpoint")?;
-                let file = self.tools.read_file(item["path"].as_str().context("Missing path")?)?;
+                let item = history
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|v| {
+                        if cmd == "/undo" {
+                            v["reason"] == "before edit" && (arg.is_empty() || v["path"] == arg)
+                        } else {
+                            v["id"] == arg
+                        }
+                    })
+                    .context("No matching checkpoint")?;
+                let file = self
+                    .tools
+                    .read_file(item["path"].as_str().context("Missing path")?)?;
                 self.enable_studio()?;
-                self.studio_request("restore", &json!({"id":item["id"],"expected":file["sha256"]}))
+                self.studio_request(
+                    "restore",
+                    &json!({"id":item["id"],"expected":file["sha256"]}),
+                )
             }
             _ => anyhow::bail!("Unknown Studio command"),
         }
