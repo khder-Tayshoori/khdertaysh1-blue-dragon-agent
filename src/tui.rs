@@ -514,7 +514,7 @@ pub fn run(
             }
         };
         if !read_only {
-            agent.enable_interactive_workspace_edits();
+            agent.restrict_task_grant_to_edits();
         }
         let stop = cancellation.clone();
         agent.quota_picker = Box::new(move |choices| {

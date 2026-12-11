@@ -382,8 +382,8 @@ impl Agent {
         self.tools.git_diff()
     }
 
-    pub(crate) fn enable_interactive_workspace_edits(&mut self) {
-        self.tools.interactive_workspace_edits = true;
+    pub(crate) fn restrict_task_grant_to_edits(&mut self) {
+        self.tools.edits_only_grant = true;
     }
 
     pub fn set_jobs(&mut self, jobs: std::sync::Arc<crate::jobs::Jobs>) {

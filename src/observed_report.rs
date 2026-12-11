@@ -173,9 +173,15 @@ impl Request {
             // In "which exact field changed", the following word is a verb.
             // The comparison itself must determine the unknown field name.
             let mut prefix = words[..i.saturating_sub(1)].iter().rev().copied();
-            let question = prefix.find(|w| !["exact", "specific"].iter().any(|a| w.eq_ignore_ascii_case(a)));
+            let question = prefix.find(|w| {
+                !["exact", "specific"]
+                    .iter()
+                    .any(|a| w.eq_ignore_ascii_case(a))
+            });
             if matches!(previous.as_deref(), Some("field" | "key"))
-                && question.is_some_and(|w| w.eq_ignore_ascii_case("which") || w.eq_ignore_ascii_case("what"))
+                && question.is_some_and(|w| {
+                    w.eq_ignore_ascii_case("which") || w.eq_ignore_ascii_case("what")
+                })
             {
                 return None;
             }
@@ -713,7 +719,13 @@ mod tests {
         let prompt = "Read tasks.json and done.json from this workspace. Tell me which task became ready in done.json and which exact field caused that change. Cite the evidence ID for each file read. Do not edit any files.";
         assert!(Request::parse(prompt).is_none());
         assert!(Request::parse("Read both files and report what key changed.").is_none());
-        assert_eq!(Request::parse("Read the file and report field caused.").unwrap().field.as_deref(), Some("caused"));
+        assert_eq!(
+            Request::parse("Read the file and report field caused.")
+                .unwrap()
+                .field
+                .as_deref(),
+            Some("caused")
+        );
     }
 
     #[test]
