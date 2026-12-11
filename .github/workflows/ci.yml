@@ -250,6 +250,8 @@ jobs:
           export AR_x86_64_linux_android="$bin/llvm-ar"
           cargo build --locked --release --target x86_64-linux-android
           sudo chmod a+rw /dev/kvm
+      - name: Compile and verify the local Companion debug APK
+        run: bash companion/build.sh
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -259,6 +261,8 @@ jobs:
             adb shell chmod 755 /data/local/tmp/blue-dragon
             adb shell /data/local/tmp/blue-dragon --version | tr -d '\r' | grep -Fx "blue-dragon $(cat VERSION)"
             adb shell /data/local/tmp/blue-dragon --help
+            adb install target/companion/blue-dragon-companion-debug.apk
+            adb shell am start -W -n dev.bluedragon.companion/.Companion | grep 'Status: ok'
   installer:
     name: Installer safety and upgrade checks
     runs-on: ubuntu-latest
@@ -297,6 +301,8 @@ jobs:
         with:
           python-version: "3.x"
       - run: cargo build --locked --release
+      - run: node --test scripts/test_studio.cjs
+      - run: python scripts/test_studio_ui.py /usr/bin/google-chrome
       - run: node scripts/test_browser_forms.mjs
       - run: node scripts/test_browser_policy.mjs
       - run: node scripts/test_browser_transport.mjs

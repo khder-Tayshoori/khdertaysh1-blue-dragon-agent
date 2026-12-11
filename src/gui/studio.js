@@ -27,6 +27,13 @@ function control(parent, text, onClick) {
   return button;
 }
 function download(file, blob) {
+  if (navigator.userAgent.includes("BlueDragonCompanion/1")) {
+    if (blob.size > 2900000) throw Error("Export exceeds Companion limit");
+    const reader = new FileReader();
+    reader.onload = () => window.prompt("studio-save",file+":"+reader.result.split(",")[1]);
+    reader.readAsDataURL(blob);
+    return;
+  }
   const a = node("a");
   a.download = file;
   a.href = URL.createObjectURL(blob);
