@@ -542,6 +542,26 @@ impl Index {
         self.coverage = json!({"indexed_files":self.files.len(),"bytes_read":bytes_read,"parses_rebuilt":parsed,"parses_reused":reused,"large_files_skipped":skipped,"limited":limited,"structure_limited_files":self.files.values().filter(|f|f.structure_limited).count(),"max_files":MAX_FILES*scale,"max_file_bytes":MAX_FILE,"max_total_bytes":MAX_BYTES*scale,"depth_limit":12,"snapshot_scope":"eligible text/source files; gitignore, secret/binary exclusions and resource limits apply"});
         Ok(self.coverage.clone())
     }
+    pub(crate) fn diagram(&self) -> Value {
+        let files = self.files.iter().filter(|(_, f)| !f.items.is_empty());
+        let mut budget = 3000usize;
+        let mut limited = !self.complete;
+        let mut nodes = Vec::new();
+        for (path, file) in files {
+            if budget == 0 || nodes.len() >= 250 {
+                limited = true;
+                break;
+            }
+            let mut items = file.items.iter().filter(|i| i.kind != "identifier");
+            let shown: Vec<_> = items.by_ref().take(budget.min(120)).collect();
+            budget -= shown.len();
+            let partial = items.next().is_some() || file.parse_errors || file.structure_limited;
+            limited |= partial;
+            nodes.push(json!({"path":path,"items":shown,"partial":partial}));
+        }
+        json!({"files":nodes,"limited":limited,"coverage":self.coverage})
+    }
+
     pub fn search(&mut self, root: &Path, args: &Value) -> Result<Value> {
         let query = args["query"].as_str().context("query required")?;
         if query.trim().is_empty() || query.len() > 1000 {

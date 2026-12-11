@@ -30,6 +30,7 @@ pub(crate) const TASK_APPROVAL: &str = "Approve this task";
 pub struct ToolBox {
     pub(crate) edits_only_grant: bool,
     task_approved: bool,
+    pub(crate) journal: Option<PathBuf>,
     root: PathBuf,
     pub scope: crate::scope::Policy,
     approval: ApprovalMode,
@@ -49,6 +50,7 @@ impl ToolBox {
             root,
             edits_only_grant: false,
             task_approved: false,
+            journal: None,
             user_declined: std::sync::atomic::AtomicBool::new(false),
             scope: crate::scope::Policy::default(),
             approval,
@@ -118,6 +120,10 @@ impl ToolBox {
         self.jobs
             .start(&self.root, program, args, seconds, self.cancelled.clone())
     }
+    pub(crate) fn writable(&self) -> bool {
+        !matches!(self.approval, ApprovalMode::ReadOnly) && !self.is_cancelled()
+    }
+
     pub fn allows_url_inspection(&self) -> bool {
         !matches!(self.approval, ApprovalMode::ReadOnly)
             && !self.cancelled.load(std::sync::atomic::Ordering::Relaxed)
@@ -642,7 +648,7 @@ impl ToolBox {
         self.write_file_checked(relative, new_content, None)
     }
 
-    fn write_file_checked(
+    pub(crate) fn write_file_checked(
         &self,
         relative: &str,
         new_content: &str,
@@ -711,6 +717,15 @@ impl ToolBox {
         }
         if self.is_cancelled() {
             return Ok(json!({"ok":false,"status":"cancelled"}));
+        }
+        if let Some(dir) = self.journal.as_ref().filter(|_| existed) {
+            crate::studio::capture(dir, relative, &old_content, "before edit")?;
+            if self.is_cancelled()
+                || self.resolve(relative, true)? != path
+                || fs::read_to_string(&path)? != old_content
+            {
+                anyhow::bail!("File changed or edit cancelled during checkpoint");
+            }
         }
         temp.persist(&path).map_err(|error| error.error)?;
         Ok(

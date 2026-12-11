@@ -29,7 +29,9 @@ pub fn http_before_reply(
     let worker = thread::spawn(move || {
         let mut requests = Vec::new();
         for (status, content_type, body) in responses {
-            let end = Instant::now() + Duration::from_secs(10);
+            // A cold Node process on Windows CI can exceed ten seconds.
+            let wait = if cfg!(windows) { 40 } else { 10 };
+            let end = Instant::now() + Duration::from_secs(wait);
             let mut socket = loop {
                 match listener.accept() {
                     Ok((s, _)) => break s,

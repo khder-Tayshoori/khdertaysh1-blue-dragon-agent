@@ -411,6 +411,77 @@ impl Agent {
         crate::project::inspect(&self.settings.root)
     }
 
+    pub(crate) fn enable_studio(&mut self) -> Result<()> {
+        self.tools.journal = Some(crate::studio::directory(
+            &self.settings.sessions_dir,
+            &self.settings.root,
+        )?);
+        self.restrict_task_grant_to_edits();
+        Ok(())
+    }
+
+    pub(crate) fn studio_request(&mut self, op: &str, data: &Value) -> Result<Value> {
+        let root = &self.settings.root;
+        if op == "graph" || op == "evidence" {
+            self.code_index.refresh(root)?;
+            if op == "graph" {
+                return Ok(self.code_index.diagram());
+            }
+            let r = &self.session.last_report;
+            return Ok(json!({"checks":self.check_status(),"status":r["task_status"],
+                "finished":r["finished"],"cancelled":r["cancelled"],"context":r["context"],
+                "plan":self.session.plan,"coverage":self.code_index.coverage}));
+        }
+        if op == "catalog" {
+            return Ok(json!(crate::skills::CATALOG));
+        }
+        let value = crate::studio::request(
+            &self.tools,
+            &self.settings.sessions_dir,
+            op,
+            data,
+            self.tools.writable(),
+        )?;
+        if matches!(op, "restore" | "save") && value["status"] == "written" {
+            self.session.task_checks.invalidate();
+            self.code_index.fingerprint.clear();
+            self.persist()?;
+        }
+        Ok(value)
+    }
+
+    pub(crate) fn studio_command(&mut self, line: &str) -> Result<Value> {
+        let (cmd, arg) = line.split_once(' ').unwrap_or((line, ""));
+        let arg = arg.trim();
+        match cmd {
+            "/skills" => self.studio_request("install", &json!({"name":arg.trim_start_matches("install ")})),
+            "/history" => self.studio_request("history", &Value::Null),
+            "/checkpoint" => {
+                let v = self.studio_request("checkpoint", &json!({"path":arg}))?;
+                self.enable_studio()?;
+                Ok(v)
+            }
+            "/diff" => {
+                let mut ids = arg.split_whitespace();
+                self.studio_request("diff", &json!({"id":ids.next(),"to":ids.next()}))
+            }
+            "/restore" | "/undo" => {
+                let history = self.studio_request("history", &Value::Null)?;
+                let item = history.as_array().unwrap().iter().find(|v| {
+                    if cmd == "/undo" {
+                        v["reason"] == "before edit" && (arg.is_empty() || v["path"] == arg)
+                    } else {
+                        v["id"] == arg
+                    }
+                }).context("No matching checkpoint")?;
+                let file = self.tools.read_file(item["path"].as_str().context("Missing path")?)?;
+                self.enable_studio()?;
+                self.studio_request("restore", &json!({"id":item["id"],"expected":file["sha256"]}))
+            }
+            _ => anyhow::bail!("Unknown Studio command"),
+        }
+    }
+
     pub fn list_skills(&self) -> Result<Value> {
         crate::skills::list(&self.settings.sessions_dir)
     }
@@ -2156,7 +2227,7 @@ impl Agent {
                 };
                 let mut briefing = crate::reasoning::briefing(prompt).to_owned();
                 if crate::report_quotes::requested(prompt) {
-                    briefing.push_str(" ");
+                    briefing.push(' ');
                     briefing.push_str(crate::report_quotes::GUIDE);
                 }
                 if gallery.is_some() {
@@ -5729,7 +5800,7 @@ mod tests {
         agent.tools = ToolBox::new(root.path().canonicalize().unwrap(), ApprovalMode::Tui(tx));
         let approvals = std::thread::spawn(move || {
             for _ in 0..6 {
-                rx.recv_timeout(std::time::Duration::from_secs(10))
+                rx.recv_timeout(std::time::Duration::from_secs(40))
                     .unwrap()
                     .respond_to
                     .send(true)

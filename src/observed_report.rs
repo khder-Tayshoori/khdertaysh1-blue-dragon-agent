@@ -362,7 +362,7 @@ fn field_fact(key: &str, content: &str, full: bool) -> String {
     if let Ok(Value::Object(map)) = serde_json::from_str::<Value>(content) {
         return map
             .get(key)
-            .map_or_else(|| "absent (top-level JSON field)".into(), |v| scalar(v));
+            .map_or_else(|| "absent (top-level JSON field)".into(), scalar);
     }
     if content.contains(key) && content.contains("const") && content.len() <= 256 * 1024 {
         if let Some(value) = declared_string(key, content) {

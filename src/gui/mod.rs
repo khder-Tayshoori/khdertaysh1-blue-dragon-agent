@@ -15,6 +15,10 @@ use std::thread;
 type Shared = Arc<Mutex<View>>;
 #[derive(Default)]
 struct View {
+    studio: bool,
+    offline: bool,
+    read_only: bool,
+    receipt: Value,
     rows: VecDeque<Value>,
     workspace: String,
     session: String,
@@ -36,8 +40,10 @@ impl View {
     }
     fn snapshot(&self) -> Value {
         json!({"revision":self.revision,"workspace":self.workspace,"session":self.session,"model":self.model,
+            "studio":self.studio,"offline":self.offline,"read_only":self.read_only,
+            "receipt":self.receipt,
             "rows":self.rows,"draft":self.draft,"busy":self.busy,
-            "approval":self.approvals.front().map(|(id,a)|json!({"id":id,"action":a.action,"detail":a.detail,"page_reads":crate::browser::group_approval(&a.action)}))})
+            "approval":self.approvals.front().map(|(id,a)|json!({"id":id,"task":a.action==crate::tools::TASK_APPROVAL,"action":a.action,"detail":a.detail,"page_reads":crate::browser::group_approval(&a.action)}))})
     }
 }
 
@@ -56,6 +62,18 @@ enum Request {
         session: String,
         text: String,
     },
+    Studio {
+        session: String,
+        op: String,
+        #[serde(default)]
+        data: Value,
+    },
+    Local {
+        session: String,
+        model: String,
+        prompt: String,
+        pictures: Vec<String>,
+    },
     Approve {
         id: u64,
         allow: bool,
@@ -64,6 +82,8 @@ enum Request {
 enum Work {
     Open(String, Option<String>),
     Send(String),
+    Studio(String, Value, Option<mpsc::Sender<Result<Value>>>),
+    Local(String, String, Vec<String>),
     Stop,
 }
 
@@ -102,6 +122,34 @@ impl Client {
                     v.snapshot()
                 })
             }
+            Request::Studio { session, op, data } => {
+                ensure!(v.studio && session == v.session, "Stale Studio session");
+                ensure!(!v.busy, "A task is running");
+                if matches!(op.as_str(), "save" | "restore") {
+                    ensure!(!v.read_only, "Read-only session");
+                    v.receipt = Value::Null;
+                    self.work.send(Work::Studio(op, data, None))?;
+                    v.busy = true;
+                } else {
+                    let (tx, rx) = mpsc::channel();
+                    self.work.send(Work::Studio(op, data, Some(tx)))?;
+                    drop(v);
+                    return rx.recv_timeout(std::time::Duration::from_secs(25))?;
+                }
+            }
+            Request::Local {
+                session,
+                model,
+                prompt,
+                pictures,
+            } => {
+                ensure!(v.offline && v.session == session, "Use Studio offline");
+                ensure!(!v.busy, "A task is running");
+                v.row("You", &prompt);
+                v.receipt = Value::Null;
+                self.work.send(Work::Local(model, prompt, pictures))?;
+                v.busy = true;
+            }
             Request::Approve { id, allow } => {
                 ensure!(
                     v.approvals.front().is_some_and(|(n, _)| *n == id),
@@ -121,6 +169,8 @@ impl Client {
                 v.busy = true;
             }
             Request::Send { session, text } => {
+                ensure!(!v.offline, "Offline mode accepts local inference only");
+                v.receipt = Value::Null;
                 ensure!(
                     v.session == session,
                     "Session changed; review the current workspace"
@@ -148,6 +198,10 @@ fn open(
     agent.quota_picker =
         Box::new(|_| anyhow::bail!("Select a provider/model with /model before continuing"));
     let mut v = view.lock().unwrap();
+    if v.studio {
+        agent.enable_studio()?;
+    }
+    v.receipt = Value::Null;
     v.session = agent.session_id().into();
     v.model = agent.model().into();
     v.workspace = settings.root.display().to_string();
@@ -179,14 +233,41 @@ pub fn run(
     http::serve(start(settings, read_only, resume, false)?, launch)
 }
 
+pub fn studio(
+    settings: Settings,
+    read_only: bool,
+    resume: Option<String>,
+    launch: bool,
+    offline: bool,
+) -> Result<()> {
+    let client = spawn(settings, read_only, resume, false, true, offline)?;
+    http::serve(client, launch)
+}
+
 fn start(
     settings: Settings,
     read_only: bool,
     resume: Option<String>,
     desktop: bool,
 ) -> Result<Client> {
+    spawn(settings, read_only, resume, desktop, false, false)
+}
+
+fn spawn(
+    settings: Settings,
+    read_only: bool,
+    resume: Option<String>,
+    desktop: bool,
+    studio: bool,
+    offline: bool,
+) -> Result<Client> {
     let sessions = settings.sessions_dir.clone();
-    let view = Shared::default();
+    let view = Arc::new(Mutex::new(View {
+        studio,
+        offline,
+        read_only,
+        ..View::default()
+    }));
     let (work, rx) = mpsc::channel();
     let (ready, started) = mpsc::channel();
     let (approve, approvals) = mpsc::channel::<ApprovalRequest>();
@@ -231,6 +312,26 @@ fn start(
                     }
                     Ok(())
                 })(),
+                Work::Studio(op, data, Some(reply)) => {
+                    let _ = reply.send(agent.studio_request(&op, &data));
+                    continue;
+                }
+                Work::Studio(op, data, None) => {
+                    agent.studio_request(&op, &data).map(|receipt| {
+                        let mut v = display.lock().unwrap();
+                        v.row("Editor", &receipt.to_string());
+                        v.receipt = receipt;
+                    })
+                }
+                Work::Local(model, prompt, pictures) => {
+                    crate::studio::local(&model, &prompt, &pictures).map(|mut receipt| {
+                        let mut v = display.lock().unwrap();
+                        v.row("Dragon", receipt["text"].as_str().unwrap_or_default());
+                        receipt["text"] = Value::Null;
+                        v.receipt = receipt;
+                        v.model = model;
+                    })
+                }
                 Work::Send(text) => {
                     let (tx, events) = mpsc::sync_channel(256);
                     agent.set_output(tx.clone());
@@ -270,7 +371,7 @@ fn start(
                         });
                         let result = if text.trim_start().starts_with('/') {
                             crate::tui::run_slash(&mut agent, &tx, text.trim())
-                        } else if desktop && !read_only {
+                        } else if (desktop || studio) && !read_only {
                             agent.terminal_task(&text, false)
                         } else {
                             agent.turn(&text)
@@ -283,6 +384,7 @@ fn start(
             let mut v = display.lock().unwrap();
             if let Err(e) = result {
                 v.row("Error", &format!("{e:#}"));
+                v.receipt = json!({"error":e.to_string()});
             }
             v.approvals.clear();
             v.draft.clear();

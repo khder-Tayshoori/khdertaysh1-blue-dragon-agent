@@ -47,7 +47,7 @@ pub fn requests_local_edit(prompt: &str) -> bool {
     ) && words.next().is_some();
     imperative
         || normalized
-            .split(|c: char| matches!(c, '.' | ';' | ',' | ':' | '\n'))
+            .split(['.', ';', ',', ':', '\n'])
             .map(str::trim)
             .any(|clause| {
                 [

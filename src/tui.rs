@@ -166,7 +166,7 @@ impl Screen {
             motion_clock: std::time::Instant::now(),
             lines: vec![
                 "Blue Dragon interactive terminal".into(),
-                "Enter a coding task, or use /help. Workspace text edits are automatic in writable sessions.".into(),
+                "Enter a coding task, or use /help. Approve each task before sending it in writable sessions.".into(),
             ],
             input: String::new(),
             busy: false,
@@ -291,7 +291,7 @@ impl Screen {
         if text == "/help" {
             self.log(
                 "System:",
-                "Commands: /help /steps /scope [allow URL read|interact|mutate ACCOUNT|clear] /coverage /audit-report /browser [status|start|pair|attach PORT|launch|stop] /rotation /compact /context /findings /jobs [ID|cancel ID] /memory [query|forget ID] /checks /mission /models /model [PROVIDER MODEL] /clear /exit /map /symbol NAME [PATH] /status /diff /session /checkpoint /skills /skill <name> /plan /report /saved-files /resume-file ID [task] /review-file PATH /review-response REQUEST PATH /resume-review /inventory EVIDENCE_ID [OFFSET] /swarm PATH | TASK /swarm resume REVIEWER_ID /swarm auto PATH | TASK /swarm fix PATH | JSON_ARGV | TASK /swarm status /dag TASKS.json /critic /diagnostics SOURCE | REPORT.json /openapi-diff BEFORE.json | AFTER.json /httpflow EVIDENCE_ID [OFFSET] /desktop open PATH /websearch WORDS /clipboard copy TEXT|paste /sessions [WORDS] /sessions search WORDS /conversation-search WORDS /network EVIDENCE_ID [REQUEST_ID|*|--rows] [OFFSET] /tool-result EVIDENCE_ID /mcp [prompts SERVER|prompt SERVER NAME] /connect <name> /doctor. Ctrl+T opens model selection; Ctrl+C cancels; Esc exits.",
+                "Commands: /help /steps /scope [allow URL read|interact|mutate ACCOUNT|clear] /coverage /audit-report /browser [status|start|pair|attach PORT|launch|stop] /rotation /compact /context /findings /jobs [ID|cancel ID] /memory [query|forget ID] /checks /mission /models /model [PROVIDER MODEL] /clear /exit /map /symbol NAME [PATH] /status /diff /session /checkpoint [PATH] /history /undo [PATH] /restore ID /diff [ID [ID]] /skills install NAME /skills /skill <name> /plan /report /saved-files /resume-file ID [task] /review-file PATH /review-response REQUEST PATH /resume-review /inventory EVIDENCE_ID [OFFSET] /swarm PATH | TASK /swarm resume REVIEWER_ID /swarm auto PATH | TASK /swarm fix PATH | JSON_ARGV | TASK /swarm status /dag TASKS.json /critic /diagnostics SOURCE | REPORT.json /openapi-diff BEFORE.json | AFTER.json /httpflow EVIDENCE_ID [OFFSET] /desktop open PATH /websearch WORDS /clipboard copy TEXT|paste /sessions [WORDS] /sessions search WORDS /conversation-search WORDS /network EVIDENCE_ID [REQUEST_ID|*|--rows] [OFFSET] /tool-result EVIDENCE_ID /mcp [prompts SERVER|prompt SERVER NAME] /connect <name> /doctor. Ctrl+T opens model selection; Ctrl+C cancels; Esc exits.",
             );
             self.reveal_from = Some(self.lines.len() - 1);
             return;
@@ -960,6 +960,9 @@ pub(crate) fn run_slash(
         return agent.resume_file(line["/resume-file".len()..].trim());
     }
     let response = match line {
+        _ if crate::studio::command(line) => {
+            serde_json::to_string_pretty(&agent.studio_command(line)?)?
+        }
         _ if line.starts_with("/model ") => {
             agent.select_model(line.trim_start_matches("/model "))?
         }

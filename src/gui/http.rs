@@ -71,9 +71,15 @@ fn handle(stream: &mut TcpStream, host: &str, token: &str, client: &Client) -> R
             let len = header("Content-Length")
                 .context("Missing length")?
                 .parse::<usize>()?;
-            ensure!(len <= 65536, "Request too large");
+            let limit = if client.view.lock().unwrap().studio {
+                1_500_000
+            } else {
+                65_536
+            };
+            ensure!(len <= limit, "Request too large");
             let mut bytes = vec![0; len];
             reader.read_exact(&mut bytes)?;
+            stream.set_write_timeout(Some(Duration::from_secs(30)))?;
             let result = serde_json::from_slice::<Request>(&bytes)
                 .map_err(anyhow::Error::from)
                 .and_then(|req| client.api(req));

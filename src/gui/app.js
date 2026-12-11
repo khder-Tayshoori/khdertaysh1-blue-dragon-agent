@@ -34,8 +34,9 @@ function listen(id, event, fn) {
     }
   });
 }
-let approvalId, lastRows, workspace, session, revision;
+let current, approvalId, lastRows, workspace, session, revision;
 function render(state) {
+  current = state;
   revision = state.revision;
   session = state.session;
   el("model").textContent = state.model;
@@ -100,7 +101,7 @@ function render(state) {
   }
   approvalId = state.approval?.id;
   el("approval").hidden = !state.approval;
-  el("allow").textContent = state.approval?.page_reads ? "Allow for this task" : "Approve once";
+  el("allow").textContent = state.approval?.task ? "Approve task" : state.approval?.page_reads ? "Allow for this task" : "Approve once";
   el("detail").textContent = state.approval
     ? state.approval.action + "\n" + state.approval.detail
     : "";
@@ -120,7 +121,11 @@ listen("compose", "submit", async () => {
   const text = el("prompt").value;
   el("send").disabled = true;
   try {
-    await api("send", { text, session });
+    if (current.offline) {
+      await api("local", { session, model: current.model, prompt: text, pictures: [] });
+    } else {
+      await api("send", { text, session });
+    }
     el("prompt").value = "";
   } finally {
     revision = undefined;
