@@ -1,53 +1,124 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Blue Dragon · Workspace</title>
-    <link rel="stylesheet" href="/app.css" />
-    <script defer src="/app.js"></script>
-  </head>
-  <body>
-    <header>
-      <strong>Blue Dragon</strong><span id="model"></span
-      ><button id="sessions" aria-expanded="false">Sessions</button>
-    </header>
-    <aside id="panel" hidden>
-      <h2>Workspaces &amp; sessions</h2>
-      <form id="open">
-        <label for="workspace">Workspace directory</label
-        ><input id="workspace" required dir="auto" /><button>
-          New session
-        </button>
-      </form>
-      <div id="saved"></div>
-    </aside>
-    <main>
-      <div class="context">
-        <h1>Conversation</h1>
-        <div id="root"></div>
-      </div>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Blue Dragon · Workspace</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/core.js"></script>
+  <script defer src="/app.js"></script>
+  <script defer src="/studio.js"></script>
+</head>
+<body>
+  <header>
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#65deff" d="M1 2 25 7 31 17 17 15 23 19 13 30 15 20 4 26 8 15 22 12 11 10Z"/><path fill="#286eff" d="m1 2 7 13 14-3-11-2Z"/></svg>
+    <strong id="brand">Blue Dragon</strong><span id="model"></span>
+    <button id="sessions" aria-expanded="false">Sessions</button>
+  </header>
+  <aside id="panel" hidden>
+    <h2>Workspaces &amp; sessions</h2>
+    <form id="open">
+      <label for="workspace">Workspace directory</label>
+      <input id="workspace" required dir="auto"><button>New session</button>
+    </form>
+    <div id="saved"></div>
+  </aside>
+  <main>
+    <div class="context"><div id="root"></div><span id="mode"></span></div>
+    <nav id="views" hidden aria-label="Studio"></nav>
+    <p id="error" role="alert"></p>
+    <section id="approval" hidden>
+      <h2>Approval requested</h2>
+      <pre id="detail"></pre>
+      <button id="deny">Deny</button> <button id="allow">Approve once</button>
+    </section>
+    <div id="notice" role="status"></div>
+    <section data-page="Chat">
+      <h1>Conversation</h1>
       <section id="history" aria-label="Conversation"></section>
-      <section id="approval" hidden>
-        <h2>Approval requested</h2>
-        <pre id="detail"></pre>
-        <button id="deny">Deny</button> <button id="allow">Approve once</button>
-      </section>
       <form id="compose">
-        <label for="prompt">Message</label
-        ><textarea
-          id="prompt"
-          dir="auto"
-          rows="2"
-          required
-          placeholder="Ask Blue Dragon…"
-        ></textarea>
-        <footer>
-          <span id="status" role="status">Connecting…</span
-          ><button id="send" disabled>Send</button>
+        <div id="local" hidden>
+          <label for="localModel">Installed Ollama model · local device only</label>
+          <input id="localModel" placeholder="Installed model ID" spellcheck="false">
+          <label><input id="includeImages" type="checkbox"> Include selected screenshots from Compare</label>
+          <p id="usage"></p>
+        </div>
+        <label for="prompt">Message</label>
+        <textarea id="prompt" dir="auto" rows="3" required placeholder="Ask Blue Dragon…"></textarea>
+        <footer><span id="status" role="status">Connecting…</span>
+          <button type="button" id="voice" hidden>Dictate</button><button id="send" disabled>Send</button>
         </footer>
       </form>
-      <p id="error" role="alert"></p>
-    </main>
-  </body>
+    </section>
+    <section data-page="Files" hidden>
+      <div class="bar"><h1>Files</h1><button id="refreshFiles">Refresh</button></div>
+      <div class="layout">
+        <div><input id="search" placeholder="Filter by path" aria-label="Filter files"><div class="stack" id="files"></div></div>
+        <div>
+          <div id="filename">Choose an existing UTF-8 file</div>
+          <textarea rows="15" spellcheck="false" aria-label="File contents" id="editor" disabled></textarea>
+          <div class="bar"><button id="save" class="primary">Review edit</button><button id="checkpoint">Checkpoint</button><button id="undo">Undo edit</button></div>
+          <p class="hint">A checkpoint is saved before each direct edit to an existing file. Up to 64 versions per workspace.</p>
+          <details><summary>HTML preview · no scripts or network</summary><iframe title="Isolated document preview" sandbox="" id="preview"></iframe></details>
+          <h2>File history</h2>
+          <div class="bar"><select aria-label="Compare to" id="compareTo"></select><button id="patch">Export patch</button></div>
+          <div class="stack" id="versions"></div>
+          <pre id="patchBody"></pre>
+        </div>
+      </div>
+    </section>
+    <section data-page="Memory" hidden>
+      <h1>Project memory</h1>
+      <p class="hint">Private workspace notes. Only text you place in a prompt is shared with the selected model.</p>
+      <textarea id="notes" rows="12" dir="auto" placeholder="Decisions, preferences, failed approaches and next steps…" aria-label="Workspace notes"></textarea>
+      <div class="bar"><button class="primary" id="remember">Save notes</button><button id="addNotes">Add to draft</button><button id="pin">Pin last answer</button></div>
+      <h2>Local Markdown skills</h2><p class="hint">Review a guide before installation. Use adds it to your draft for review. No scripts or extra permissions.</p><div id="guides"></div>
+    </section>
+    <section data-page="Graph" hidden>
+      <div class="bar"><h1>Code graph</h1><button id="reindex">Rebuild</button></div>
+      <p id="scope" class="hint"></p>
+      <select id="focusFile" aria-label="Choose a module"></select>
+      <div id="diagram"></div>
+      <p class="hint">INFERRED · Links match a call to a unique declaration by name. Imports are shown as written. These links do not prove runtime behavior or data flow.</p>
+      <div id="symbols"></div>
+    </section>
+    <section data-page="Compare" hidden>
+      <h1>Compare screenshots</h1>
+      <p class="hint">Select one or two local images. Comparison runs on this device. For interpretation, use an installed vision model in offline mode.</p>
+      <div class="pair">
+        <label>Before<input type="file" id="before" accept="image/png,image/jpeg,image/webp"><canvas id="first" hidden></canvas></label>
+        <label>After<input type="file" id="after" accept="image/png,image/jpeg,image/webp"><canvas id="second" hidden></canvas></label>
+      </div>
+      <label>Channel tolerance <input id="threshold" type="range" min="0" max="100" value="20"></label>
+      <div class="bar"><button id="describe">Review with local model</button><button id="clearImages">Clear images</button></div>
+      <p id="score"></p><canvas id="overlay" hidden></canvas>
+    </section>
+    <section data-page="Review" hidden>
+      <div class="bar"><h1>Task evidence</h1><button id="check">Recheck</button></div>
+      <p class="hint">Verification covers declared checks against the bounded workspace snapshot. It does not certify the entire answer.</p>
+      <div id="proof"></div>
+      <h2>Usage</h2><div id="resources"></div>
+      <div class="bar">
+        <label>Input $ / 1M tokens<input id="inPrice" type="number" min="0" step="any" placeholder="Optional"></label>
+        <label>Output $ / 1M tokens<input id="outPrice" type="number" min="0" step="any" placeholder="Optional"></label>
+      </div>
+      <p id="cost"></p>
+      <h2>Export</h2>
+      <p class="hint">Review the text before sharing. Automatic masking can miss personal details.</p>
+      <div class="bar"><button id="report">Build report</button><button id="changelog">Change log</button><button id="mask">Mask common identifiers</button></div>
+      <textarea id="out" dir="auto" rows="10" aria-label="Report preview"></textarea>
+      <div id="exports" class="bar"></div>
+    </section>
+    <section data-page="Transfer" hidden>
+      <h1>Continue on another device</h1>
+      <p class="hint">AES-256-GCM · Includes notes, draft, displayed messages and plan. No workspace files, hidden tool logs or approval grants. Keep the passphrase separately.</p>
+      <label for="pass">Passphrase · at least 12 characters</label><input id="pass" type="password" autocomplete="new-password">
+      <div class="bar"><button id="seal" class="primary">Export encrypted bundle</button></div>
+      <label>Open an existing bundle<input type="file" id="bundle" accept=".bdst"></label>
+      <button id="decrypt">Decrypt locally</button><pre id="handoff" dir="auto"></pre>
+      <div id="importActions" class="bar"></div>
+    </section>
+    <div id="print"></div>
+  </main>
+</body>
 </html>

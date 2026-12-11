@@ -258,8 +258,11 @@ impl ToolBox {
             anyhow::bail!("File exceeds 128 KiB limit. Use read_file_window on the same path starting at byte_offset 0 with byte_count 16384, then follow next_byte_offset.");
         }
         let value = fs::read_to_string(&path).context("File is not UTF-8 text")?;
+        let relative = path.strip_prefix(&self.root)?.to_string_lossy();
+        #[cfg(windows)]
+        let relative = relative.replace('\\', "/");
         Ok(
-            json!({"path": path.strip_prefix(&self.root)?.display().to_string(), "content": value, "sha256": format!("{:x}", Sha256::digest(value.as_bytes()))}),
+            json!({"path": relative, "content": value, "sha256": format!("{:x}", Sha256::digest(value.as_bytes()))}),
         )
     }
 

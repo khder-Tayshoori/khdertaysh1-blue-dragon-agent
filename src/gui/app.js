@@ -54,7 +54,7 @@ function render(state) {
   const rows = state.draft
     ? [...state.rows, ["Dragon", state.draft]]
     : state.rows;
-  const fingerprint = JSON.stringify(rows);
+  const fingerprint = JSON.stringify([state.session,rows]);
   if (lastRows !== fingerprint) {
     const box = el("history"),
       bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -105,6 +105,7 @@ function render(state) {
   el("detail").textContent = state.approval
     ? state.approval.action + "\n" + state.approval.detail
     : "";
+  window.onStudio?.(state);
 }
 async function poll() {
   try {
@@ -122,11 +123,15 @@ listen("compose", "submit", async () => {
   el("send").disabled = true;
   try {
     if (current.offline) {
-      await api("local", { session, model: current.model, prompt: text, pictures: [] });
+      const model = el("localModel").value.trim();
+      if (!model) throw Error("Enter the name of an installed Ollama model");
+      const pictures = el("includeImages").checked ? selectedPictures() : [];
+      await api("local", {session, model, prompt:text, pictures});
+      el("includeImages").checked = false;
     } else {
       await api("send", { text, session });
     }
-    el("prompt").value = "";
+    if (el("prompt").value === text) el("prompt").value = "";
   } finally {
     revision = undefined;
   }
@@ -141,6 +146,7 @@ function toggle(open) {
   el("sessions").setAttribute("aria-expanded", String(open));
 }
 async function openSession(workspace, session) {
+  if (current?.studio && !discard()) return;
   await api("open", { workspace, session });
   toggle(false);
 }
@@ -161,4 +167,4 @@ listen("sessions", "click", async () => {
     }),
   );
 });
-poll();
+window.addEventListener("DOMContentLoaded", poll);

@@ -2615,6 +2615,9 @@ impl Agent {
                             }
                             message = json!({"role":"assistant","content":summary});
                         } else if malformed_reply {
+                            if budget_report {
+                                anyhow::bail!("Step budget exhausted. The final tool request was not executed.");
+                            }
                             if text_tool_retry_used {
                                 if report_recovery {
                                     anyhow::bail!("The compact report returned tool calls twice; none were executed");
