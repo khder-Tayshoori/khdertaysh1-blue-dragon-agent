@@ -32,7 +32,11 @@ In writable `tui` and Studio agent sessions, the initial prompt asks for permiss
 
 Build this checkout with `cargo build --locked --release`. Run `./target/release/blue-dragon studio --no-open` in the checkout, or use `--root` before `studio` to select another project. Open the private link on the same device. Add `--offline` after `studio` for manual editing and optional local Ollama inference.
 
-The [Studio guide](docs/STUDIO.md) covers the phone layout, project memory, text history, screenshot comparison, evidence, local models, exports, encrypted handoff, the Android Companion development build and repeatable checks. The release installers above target the tagged version.
+- In **Files**, check a draft for syntax errors and compare declarations before saving. In **Changes**, review up to four small files together, apply an approved diff and roll back a group after rechecking the files.
+- In **Today**, capture tasks in Arabic or English, plan around appointments and prerequisites, start a focus timer or export a local calendar file.
+- The [Studio guide](docs/STUDIO.md) also covers project notes, version history, screenshot comparison, local models, encrypted handoff and building the Android Companion for development.
+
+The release installers above target the tagged version.
 
 ## Graphical workspace
 

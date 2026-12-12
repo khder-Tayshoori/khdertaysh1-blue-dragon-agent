@@ -309,8 +309,10 @@ pub(crate) fn draft_review(path: &str, before: Option<&str>, after: &str) -> Res
             .map(|e| json!({"line":e.line(),"byte_column":e.column(),"kind":e.to_string()}))
             .into_iter()
             .collect();
-        return Ok(json!({"path":path,"language":"JSON","errors":errors,"had_errors":prior,
-            "has_errors":!errors.is_empty()}));
+        return Ok(
+            json!({"path":path,"language":"JSON","errors":errors,"had_errors":prior,
+            "has_errors":!errors.is_empty()}),
+        );
     }
     let mut errors = Vec::new();
     let (language, items, bad, partial, depth) = parse_with_issues(path, after, &mut errors)?;
@@ -336,8 +338,10 @@ pub(crate) fn draft_review(path: &str, before: Option<&str>, after: &str) -> Res
     let added: Vec<_> = right.difference(&left).take(24).collect();
     let removed: Vec<_> = left.difference(&right).take(24).collect();
     let limited = partial || clipped || !depth || !old_depth || bad || prior;
-    Ok(json!({"path":path,"language":language,"errors":errors,"had_errors":prior,
-        "has_errors":bad,"limited":limited,"added":added,"removed":removed}))
+    Ok(
+        json!({"path":path,"language":language,"errors":errors,"had_errors":prior,
+        "has_errors":bad,"limited":limited,"added":added,"removed":removed}),
+    )
 }
 
 /// Single-file structural view for both parent and path-scoped delegates.

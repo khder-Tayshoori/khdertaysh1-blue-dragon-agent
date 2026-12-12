@@ -134,3 +134,24 @@ test("generated daily agendas never overlap flexible tasks or lose due tasks",()
     for (let i=1;i<p.slots.length;i++) assert.ok(p.slots[i-1].stop<=p.slots[i].at);
   }
 });
+
+test("2,000 dependency schedules conserve tasks and respect the time window",()=>{
+  for (let seed=1;seed<=2000;seed++) {
+    const items=[];
+    for (let i=0;i<25;i++) {
+      const after=i>0 && (seed+i)%3===0 ? items[(seed*67+3)%i].id : "";
+      items.push({...defaults,done:false,title:"work "+i,id:i.toString(16).padStart(32,"0"),
+        priority:(seed*i)%3+1,minutes:5+((seed+i*7)%50),after});
+    }
+    const p=deskCore.schedule(items.reverse(),day,"08:00","20:00");
+    const ends=new Map();
+    for (const [index,s] of p.slots.entries()) {
+      assert.ok(s.at>=480 && s.stop<=1200);
+      if (index) assert.ok(p.slots[index-1].stop<=s.at);
+      if (s.task.after) assert.ok(ends.get(s.task.after)<=s.at);
+      ends.set(s.task.id,s.stop);
+    }
+    assert.equal(p.slots.length+p.blocked.length,25);
+    assert.equal(new Set([...p.slots,...p.blocked].map(s=>s.task.id)).size,25);
+  }
+});
