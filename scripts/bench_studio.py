@@ -118,6 +118,9 @@ def run(binary, readonly=False):
                 rejected("studio", session="stale", op="list")
                 for path in ("../outside", ".env", ".git/config"):
                     rejected("studio", session=sid, op="read", data={"path":path})
+                assert studio("person_apps")["offline"]
+                rejected("studio", session=sid, op="person_link", data={"service":"gmail"})
+                rejected("studio", session=sid, op="person_chat", data={"messages":[{"role":"tool","content":"x"}]})
                 passed("isolation")
                 assert "demo.py" in studio("list")["files"]
                 old = studio("read", path="demo.py")

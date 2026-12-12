@@ -1,0 +1,141 @@
+[
+  {
+    "slug": "gmail",
+    "name": "Gmail",
+    "read": [
+      "GMAIL_FETCH_EMAILS"
+    ],
+    "write": [
+      "GMAIL_CREATE_EMAIL_DRAFT",
+      "GMAIL_SEND_EMAIL"
+    ]
+  },
+  {
+    "slug": "outlook",
+    "name": "Outlook",
+    "read": [
+      "OUTLOOK_LIST_MESSAGES"
+    ],
+    "write": [
+      "OUTLOOK_CREATE_DRAFT",
+      "OUTLOOK_SEND_EMAIL"
+    ]
+  },
+  {
+    "slug": "googlecalendar",
+    "name": "Google Calendar",
+    "read": [
+      "GOOGLECALENDAR_EVENTS_LIST"
+    ],
+    "write": [
+      "GOOGLECALENDAR_CREATE_EVENT"
+    ]
+  },
+  {
+    "slug": "googledrive",
+    "name": "Google Drive",
+    "read": [
+      "GOOGLEDRIVE_LIST_FILES",
+      "GOOGLEDRIVE_FIND_FILE"
+    ],
+    "write": []
+  },
+  {
+    "slug": "googlesheets",
+    "name": "Google Sheets",
+    "read": [
+      "GOOGLESHEETS_GET_SPREADSHEET_INFO"
+    ],
+    "write": [
+      "GOOGLESHEETS_BATCH_UPDATE"
+    ]
+  },
+  {
+    "slug": "googledocs",
+    "name": "Google Docs",
+    "read": [
+      "GOOGLEDOCS_GET_DOCUMENT_BY_ID"
+    ],
+    "write": [
+      "GOOGLEDOCS_CREATE_DOCUMENT_MARKDOWN"
+    ]
+  },
+  {
+    "slug": "github",
+    "name": "GitHub",
+    "read": [
+      "GITHUB_LIST_PULL_REQUESTS",
+      "GITHUB_LIST_REPOSITORY_ISSUES"
+    ],
+    "write": []
+  },
+  {
+    "slug": "slack",
+    "name": "Slack",
+    "read": [
+      "SLACK_FETCH_CONVERSATION_HISTORY"
+    ],
+    "write": [
+      "SLACK_SEND_MESSAGE"
+    ]
+  },
+  {
+    "slug": "notion",
+    "name": "Notion",
+    "read": [
+      "NOTION_SEARCH_NOTION_PAGE"
+    ],
+    "write": []
+  },
+  {
+    "slug": "dropbox",
+    "name": "Dropbox",
+    "read": [
+      "DROPBOX_LIST_FOLDERS"
+    ],
+    "write": []
+  },
+  {
+    "slug": "one_drive",
+    "name": "OneDrive",
+    "read": [
+      "ONE_DRIVE_LIST_FOLDER_CHILDREN",
+      "ONE_DRIVE_LIST_DRIVES"
+    ],
+    "write": []
+  },
+  {
+    "slug": "discord",
+    "name": "Discord",
+    "read": [
+      "DISCORD_LIST_MY_GUILDS"
+    ],
+    "write": []
+  },
+  {
+    "slug": "discordbot",
+    "name": "Discord Bot",
+    "read": [
+      "DISCORDBOT_GET_MESSAGE"
+    ],
+    "write": [
+      "DISCORDBOT_CREATE_MESSAGE"
+    ]
+  },
+  {
+    "slug": "telegram",
+    "name": "Telegram Bot",
+    "read": [],
+    "write": [
+      "TELEGRAM_SEND_MESSAGE"
+    ]
+  },
+  {
+    "slug": "whatsapp",
+    "name": "WhatsApp Business",
+    "read": [],
+    "write": [
+      "WHATSAPP_SEND_MESSAGE"
+    ]
+  }
+]

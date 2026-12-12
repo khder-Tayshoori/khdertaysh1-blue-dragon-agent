@@ -411,6 +411,15 @@ impl Agent {
         crate::project::inspect(&self.settings.root)
     }
 
+    pub(crate) fn personal_reply(&self, messages: &[Value]) -> Result<Value> {
+        let reply = self.provider.complete(messages, json!([]))?;
+        let text = reply["content"]
+            .as_str()
+            .filter(|text| !text.trim().is_empty())
+            .context("No text returned by the assistant")?;
+        Ok(json!({"text":text,"model":self.provider.model()}))
+    }
+
     pub(crate) fn enable_studio(&mut self) -> Result<()> {
         self.tools.journal = Some(crate::studio::directory(
             &self.settings.sessions_dir,

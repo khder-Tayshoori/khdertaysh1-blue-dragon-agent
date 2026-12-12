@@ -2,6 +2,7 @@
 #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 pub(crate) mod desktop;
 mod http;
+mod personal;
 
 use crate::agent::{Agent, AgentEvent, ApprovalMode};
 use crate::{config::Settings, tools::ApprovalRequest};
@@ -16,6 +17,7 @@ type Shared = Arc<Mutex<View>>;
 #[derive(Default)]
 struct View {
     studio: bool,
+    personal_busy: bool,
     offline: bool,
     read_only: bool,
     receipt: Value,
@@ -114,6 +116,9 @@ impl Client {
                 .collect::<Vec<_>>()));
         }
         let mut v = self.view.lock().unwrap();
+        if v.personal_busy && !matches!(request, Request::State { .. }) {
+            anyhow::bail!("Wait for the personal assistant to finish");
+        }
         match request {
             Request::State { since } => {
                 return Ok(if since == Some(v.revision) {
@@ -136,9 +141,12 @@ impl Client {
                     v.busy = true;
                 } else {
                     let (tx, rx) = mpsc::channel();
+                    let exclusive = op.starts_with("person_");
                     self.work.send(Work::Studio(op, data, Some(tx)))?;
+                    v.personal_busy = exclusive;
                     drop(v);
-                    return rx.recv_timeout(std::time::Duration::from_secs(25))?;
+                    let wait = rx.recv_timeout(std::time::Duration::from_secs(150));
+                    return wait?;
                 }
             }
             Request::Local {
@@ -303,6 +311,7 @@ fn spawn(
         };
         agent.set_cancellation(token.clone());
         let _ = ready.send(Ok(()));
+        let mut personal = personal::Personal::new(&settings.sessions_dir, offline, read_only);
         for task in rx {
             let result = match task {
                 Work::Stop => break,
@@ -313,11 +322,20 @@ fn spawn(
                     if id.as_deref() != Some(agent.session_id()) || next.root != agent.root() {
                         agent = open(&next, &mode, id.as_deref(), &display)?;
                         agent.set_cancellation(token.clone());
+                        personal.reset();
                     }
                     Ok(())
                 })(),
                 Work::Studio(op, data, Some(reply)) => {
-                    let _ = reply.send(agent.studio_request(&op, &data));
+                    let result = if op.starts_with("person_") {
+                        personal.run(&agent, &op, &data)
+                    } else {
+                        agent.studio_request(&op, &data)
+                    };
+                    if op.starts_with("person_") {
+                        display.lock().unwrap().personal_busy = false;
+                    }
+                    let _ = reply.send(result);
                     continue;
                 }
                 Work::Studio(op, data, None) => agent.studio_request(&op, &data).map(|receipt| {

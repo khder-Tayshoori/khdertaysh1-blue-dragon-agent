@@ -432,12 +432,7 @@ impl Provider {
                 json!("required")
             };
         }
-        if tools.as_array().is_some_and(Vec::is_empty)
-            && (self.url.starts_with("https://api.groq.com/")
-                || self
-                    .url
-                    .starts_with("https://generativelanguage.googleapis.com/"))
-        {
+        if tools.as_array().is_some_and(Vec::is_empty) {
             if let Some(body) = payload.as_object_mut() {
                 body.remove("tools");
                 body.remove("tool_choice");
