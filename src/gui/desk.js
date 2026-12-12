@@ -247,7 +247,7 @@ const desk = typeof document==="undefined" ? null : (() => {
     const used=staged.reduce((n,t)=>n+D.size(t.content)+D.size(t.base),0);
     el("setCount").textContent=staged.length+" / 4 files · "+used+" / 16384 bytes";
     el("undoDrafts").disabled=!backup;
-    el("localProposal").hidden=!current.offline;
+    el("localProposal").hidden=!current.offline && !window.DragonMobile;
     for (const item of staged) {
       const top=node("div",null,box); top.className="bar";
       const title=node("span","",top);
@@ -313,7 +313,7 @@ const desk = typeof document==="undefined" ? null : (() => {
   });
   on("draftChanges",()=>{
     const goal=el("goal").value.trim();
-    if (!current.offline || !staged.length || !goal) throw Error("Choose files and a goal in offline mode");
+    if ((!current.offline && !window.DragonMobile) || !staged.length || !goal) throw Error("Choose files and a goal");
     if (el("prompt").value.trim()) throw Error("Preserve or clear your current Chat draft first");
     if (staged.some(s=>D.size(s.content)>4096)) throw Error("Keep drafts under 4 KiB");
     selection=revisionNumber;
@@ -325,7 +325,7 @@ const desk = typeof document==="undefined" ? null : (() => {
       JSON.stringify(staged.map(({path,content})=>({path,content}))));
   });
   on("useProposal",()=>{
-    if (!current.offline || revisionNumber!==selection) throw Error("Prepare a request for the current selection first");
+    if ((!current.offline && !window.DragonMobile) || revisionNumber!==selection) throw Error("Prepare a request for the current selection first");
     const next=D.proposal(lastReply(),staged);
     backup=staged;staged=next;drawSet();
     notice("Reply loaded as drafts. Compare with disk before approving.");
@@ -691,5 +691,9 @@ const desk = typeof document==="undefined" ? null : (() => {
     el("backlog").open=false;
     form();drawSet();
   }
-  return {reset,finished,collect,discardCandidates,dirty:warnChanges,open:name=>name==="Today"?reload():history()};
+  function importText(path,text) {
+    if(!/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,62}$/.test(path))throw Error("Use a short filename without directory separators");
+    addFile(path,"","absent",text);
+  }
+  return {reset,finished,collect,importText,discardCandidates,dirty:warnChanges,open:name=>name==="Today"?reload():history()};
 })();

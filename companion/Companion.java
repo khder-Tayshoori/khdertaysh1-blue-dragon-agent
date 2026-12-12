@@ -17,14 +17,14 @@ import java.util.ArrayList;
 import org.json.JSONObject;
 
 /** Thin, foreground companion. No account, disk permissions or native JS interface. */
-public final class Companion extends Activity {
+public class Companion extends Activity {
     private static final String CHANNEL = "studio";
     private static final int PICK = 10, VOICE = 11, SAVE = 12, CAMERA_PREVIEW = 13;
     private WebView cameraPage;
-    private LinearLayout root;
+    protected LinearLayout root;
     private EditText address;
     private TextView info;
-    private WebView page;
+    protected WebView page;
     private VoiceController voice;
     private String draft, lastStatus = "";
     private Uri shared;
@@ -33,7 +33,7 @@ public final class Companion extends Activity {
     private boolean notices;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    private void message(String text) {
+    protected void message(String text) {
         Toast.makeText(this, text, Toast.LENGTH_LONG).show();
     }
 
@@ -62,7 +62,7 @@ public final class Companion extends Activity {
         receive(getIntent());
     }
 
-    private void home() {
+    protected void home() {
         cameraPage=null;
         if (voice!=null) { voice.close();voice=null; }
         handler.removeCallbacks(watch);
@@ -77,6 +77,7 @@ public final class Companion extends Activity {
             page = null;
         }
         lastStatus = "";
+        if (standalone()) { mobileHome(); return; }
         info = new TextView(this);
         info.setTextSize(18);
         info.setPadding(18,48,18,24);
@@ -118,11 +119,17 @@ public final class Companion extends Activity {
 
     private void insert() {
         if (draft == null || page == null) { message("Share some text or dictate a message first."); return; }
-        page.evaluateJavascript("(()=>{const f=document.getElementById('prompt');if(!f)return false;" +
+        page.evaluateJavascript("(()=>{const f=document.getElementById(document.querySelector('[data-page=Talk]:not([hidden])')?'say':'prompt');if(!f)return false;" +
             "f.value += (f.value?'\\n':'')+"+JSONObject.quote(draft)+";return true})()", ok -> {
-                if ("true".equals(ok)) { draft = null; message("Draft inserted in Chat."); }
+                if ("true".equals(ok)) { draft = null; message("Draft inserted for review."); }
             });
     }
+
+    protected boolean standalone() { return false; }
+    protected void mobileHome() {}
+    protected WebResourceResponse bundled(WebResourceRequest request) { return null; }
+    protected boolean mobilePrompt(WebView view,String key,String value) { return false; }
+    protected void returnHome() { home(); }
 
     private void connect() {
         String raw = address.getText().toString().trim();
@@ -131,15 +138,19 @@ public final class Companion extends Activity {
             message("Use the full Studio address from this device.");
             return;
         }
-        final String base = raw.substring(0, raw.indexOf('#'));
         address.setText("");
+        attachStudio(raw);
+    }
+
+    protected final void attachStudio(String raw) {
+        final String base = standalone() ? raw : raw.substring(0, raw.indexOf('#'));
         root.removeAllViews();
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         LinearLayout bar = new LinearLayout(this);
         scroll.addView(bar);
         root.addView(scroll);
         button(bar, "Insert", this::insert);
-        button(bar, "Dictate", () -> {
+        if (!standalone()) button(bar, "Dictate", () -> {
             Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
@@ -153,7 +164,8 @@ public final class Companion extends Activity {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
             message(notices ? "Alerts requested while connected" : "Alerts off");
         });
-        button(bar, "Disconnect", () -> new AlertDialog.Builder(this)
+        if (standalone()) button(bar, "Home", this::returnHome);
+        else button(bar, "Disconnect", () -> new AlertDialog.Builder(this)
                 .setMessage("Disconnect and discard unsaved drafts?")
                 .setPositiveButton("Disconnect", (d,i) -> { shared=null; draft=null; home(); })
                 .setNegativeButton("Stay",null).show());
@@ -167,11 +179,18 @@ public final class Companion extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        if (standalone()) {
+            settings.setBlockNetworkLoads(true);
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            settings.setSupportMultipleWindows(false);
+            settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        }
         page.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                if (standalone()) return bundled(r);
                 String url = r.getUrl().toString();
                 if (url.equals(base+"talk.js") || url.equals(base+"apps.js") || url.equals(base) || url.equals(raw) || url.equals(base+"api") || url.equals(base+"app.js") ||
                         url.equals(base+"desk.js") || url.equals(base+"core.js") || url.equals(base+"studio.js") || url.equals(base+"app.css"))
@@ -199,7 +218,8 @@ public final class Companion extends Activity {
                 return true;
             }
             @Override public boolean onJsPrompt(WebView view, String url, String key, String value, JsPromptResult result) {
-                if (!base.equals(url)) return false;
+                if (!base.equals(url) || view!=page) {result.cancel();return true;}
+                if (standalone() && mobilePrompt(view,key,value)) {result.cancel();return true;}
                 if ("studio-voice".equals(key)) {
                     result.cancel();
                     try {
@@ -252,7 +272,8 @@ public final class Companion extends Activity {
                 int split = value.indexOf(':');
                 if (split < 1 || split > 64) return true;
                 String file = value.substring(0,split);
-                if (!file.matches("[a-z-]+\\.(bdst|html|patch|md|ics)")) return true;
+                if (!file.matches("[a-z-]+\\.(bdst|html|patch|md|ics)") &&
+                        !(standalone() && file.matches("[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,61}\\.txt"))) return true;
                 try {
                     pendingExport = android.util.Base64.decode(value.substring(split+1),0);
                     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -262,7 +283,7 @@ public final class Companion extends Activity {
                 return true;
             }
         });
-        settings.setUserAgentString(settings.getUserAgentString()+" BlueDragonCompanion/1");
+        settings.setUserAgentString(settings.getUserAgentString()+" BlueDragonCompanion/1"+(standalone()?" BlueDragonMobile/1":""));
         root.addView(page, new LinearLayout.LayoutParams(-1,0,1));
         page.loadUrl(raw);
         handler.postDelayed(watch,1200);

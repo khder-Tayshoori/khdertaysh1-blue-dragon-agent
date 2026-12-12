@@ -1,0 +1,26 @@
+body{background:#081322;color:#edf6ff}
+header{padding:10px 15px;background:#0c1d32;border-bottom:1px solid #25415f}
+header strong{font-size:1.12rem}
+main{padding:8px 14px 42px}
+#root{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.context{margin:3px 0 12px;font-weight:600}
+#views{display:flex;flex-wrap:nowrap;overflow-x:auto;position:sticky;top:0;z-index:2;background:#081322;gap:7px;padding:8px 0 12px;scrollbar-width:thin}
+#views button{flex:0 0 auto;border-radius:20px;background:#0d2138;color:#c4d6e9;border:1px solid #28435d;padding:10px 15px;font-weight:600}
+#views button[aria-pressed=true]{background:#65e0f5;color:#071424;border-color:#65e0f5}
+button{border-radius:13px;min-height:46px;font-size:15px}
+button.primary{background:#65e0f5;border-color:#65e0f5;color:#042338;font-weight:700}
+h1{font-size:1.47rem;letter-spacing:-.55px}
+#approval{background:#18324a;position:relative;z-index:3;overflow:auto}
+#approval pre{max-height:40vh}
+#callBox{padding:20px 9px;border-radius:22px}
+#callBox .bar{gap:6px}
+.bar{gap:8px}
+#voiceGlow{width:94px;height:94px}
+#taskPanel,fieldset,details{border-radius:16px}
+#appGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#appGrid button{padding:10px 12px}
+#dayStats{font-size:1.08rem;font-weight:600;color:#79e5f1}
+#taskPanel .bar label{min-width:100px;flex:1}
+#status{overflow-wrap:anywhere}
+footer{flex-wrap:wrap}
+@media(max-width:450px){#callBox button{padding:9px 11px}main{padding-inline:10px}fieldset{padding-inline:10px}}

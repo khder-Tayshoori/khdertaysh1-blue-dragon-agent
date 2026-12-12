@@ -106,9 +106,10 @@ window.onStudio = state => {
       for (const p of pages) control(el("views"),p.dataset.page,()=>showPage(p.dataset.page));
     apps.reset();
     talk.reset(state);
-    showPage("Chat");
+    if (window.DragonMobile) window.DragonMobile.open(state);
+    else showPage("Chat");
   }
-  el("mode").textContent = (state.offline ? "Local only" : "Agent") +
+  el("mode").textContent = (state.offline ? "Local only" : window.DragonMobile?"Online":"Agent") +
     (state.read_only ? " · Read only" : "") + (state.busy ? " · Working" : "");
   const r = state.receipt;
   if (state.busy) { report = null; el("proof").replaceChildren(); }

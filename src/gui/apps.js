@@ -88,10 +88,10 @@ const apps=typeof document==="undefined"?null:(()=>{
     if(id!==selection || active!=="Apps") return;
     info=snapshot;
     el("appPolicy").textContent=info.offline?
-      "Local only. Start Studio without --offline to connect accounts.":
+      (window.DragonMobile?"Choose an online model and configure Connected apps on Home.":"Local only. Start Studio without --offline to connect accounts.") :
       "Optional links via Composio. The selected service and Composio process each confirmed request. "+
       (info.writes?"External changes require separate confirmation.":"External changes are disabled.")+
-      (info.configured.length?"":" Setup required · See docs/PERSONAL.md.");
+      (info.configured.length?"":window.DragonMobile?" Open Home → Connected apps to configure services.":" Setup required · See docs/PERSONAL.md.");
     const grid=el("appGrid");grid.replaceChildren();
     for (const item of info.services) {
       const ready=info.configured.includes(item.slug),linked=info.linked.includes(item.slug);
@@ -104,7 +104,7 @@ const apps=typeof document==="undefined"?null:(()=>{
     if(target) {
       const item=info.services.find(x=>x.slug===target.slug);
       if (!item || !info.configured.includes(target.slug)) {
-        notice("Set up "+target.slug+" in docs/PERSONAL.md before using it.");return;
+        notice(window.DragonMobile?"Set up "+target.slug+" on Home → Connected apps.":"Set up "+target.slug+" in docs/PERSONAL.md before using it.");return;
       }
       if (!info.linked.includes(target.slug)) {notice("Tap "+item.name+" to connect.");return;}
       await choose(item,target.action,target.body);

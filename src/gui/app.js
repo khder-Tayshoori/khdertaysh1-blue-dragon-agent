@@ -5,6 +5,7 @@ if (location.hash.length > 1) {
   history.replaceState(null, "", "/");
 }
 async function api(action, fields = {}) {
+  if (window.DragonMobile) return window.DragonMobile.request(action,fields);
   const response = await fetch("/api", {
     method: "POST",
     headers: {

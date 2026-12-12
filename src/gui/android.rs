@@ -18,20 +18,35 @@ pub(crate) fn home() -> Option<PathBuf> {
 }
 
 pub(crate) fn connections() -> Result<Value> {
-    let engine = ENGINE.lock().map_err(|_| anyhow::anyhow!("Restart the app"))?;
-    Ok(engine.as_ref().context("Studio not open")?.connections.clone())
+    let engine = ENGINE
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Restart the app"))?;
+    Ok(engine
+        .as_ref()
+        .context("Studio not open")?
+        .connections
+        .clone())
 }
 
 fn start_studio(data: Value) -> Result<Value> {
-    let dir = PathBuf::from(data["directory"].as_str().context("Private storage missing")?);
+    let dir = PathBuf::from(
+        data["directory"]
+            .as_str()
+            .context("Private storage missing")?,
+    );
     let dir = dir.canonicalize()?;
     ensure!(dir.is_dir(), "Private storage unavailable");
     let home = dir.join("state");
-    ensure!(HOME.get_or_init(|| home.clone()) == &home, "Unexpected data directory");
+    ensure!(
+        HOME.get_or_init(|| home.clone()) == &home,
+        "Unexpected data directory"
+    );
     let project = data["project"].as_str().unwrap_or("MyProject");
     ensure!(
         (1..=40).contains(&project.len())
-            && project.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'),
+            && project
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'),
         "Use a short project name with letters, digits, - or _"
     );
     let root = dir.join("projects").join(project);
@@ -61,7 +76,9 @@ fn start_studio(data: Value) -> Result<Value> {
     settings.free_rotation = false;
     settings.free_model_fallback = false;
     settings.project_memory = false;
-    let mut guard = ENGINE.lock().map_err(|_| anyhow::anyhow!("Restart the app"))?;
+    let mut guard = ENGINE
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Restart the app"))?;
     if let Some(existing) = guard.as_ref() {
         let view = existing.client.view.lock().unwrap();
         ensure!(
@@ -69,16 +86,35 @@ fn start_studio(data: Value) -> Result<Value> {
             "Finish or deny the pending action first"
         );
     }
-    let client = Arc::new(spawn(settings, false, None, false, true, provider == "offline")?);
-    let connections = data.get("connections").cloned().unwrap_or_else(|| json!({"key":"","configs":{}}));
-    *guard = Some(Runtime { client, connections });
+    let client = Arc::new(spawn(
+        settings,
+        false,
+        None,
+        false,
+        true,
+        provider == "offline",
+    )?);
+    let connections = data
+        .get("connections")
+        .cloned()
+        .unwrap_or_else(|| json!({"key":"","configs":{}}));
+    *guard = Some(Runtime {
+        client,
+        connections,
+    });
     Ok(json!({"ready":true}))
 }
 
 fn mobile_request(data: Value) -> Result<Value> {
     let client = {
-        let engine = ENGINE.lock().map_err(|_| anyhow::anyhow!("Restart the app"))?;
-        engine.as_ref().context("Open a project first")?.client.clone()
+        let engine = ENGINE
+            .lock()
+            .map_err(|_| anyhow::anyhow!("Restart the app"))?;
+        engine
+            .as_ref()
+            .context("Open a project first")?
+            .client
+            .clone()
     };
     let req: Request = serde_json::from_value(data)?;
     match req {
@@ -99,15 +135,44 @@ fn mobile_request(data: Value) -> Result<Value> {
             Ok(json!({"ok":true}))
         }
         Request::Studio { ref op, .. } => {
-            ensure!(matches!(op.as_str(),
-                "list" | "read" | "graph" | "evidence" | "history" | "diff" |
-                "checkpoint" | "save" | "restore" | "check_draft" | "apply_set" |
-                "preview_set" | "rollback_set" | "change_history" | "catalog" |
-                "skills" | "guide" | "install" | "agenda" | "update_agenda" |
-                "notes" | "update_notes" | "preferences" | "update_preferences" |
-                "person_apps" | "person_link" | "person_status" | "person_schema" |
-                "person_prepare" | "person_confirm" | "person_chat" | "person_similar"
-            ), "Unsupported mobile action");
+            ensure!(
+                matches!(
+                    op.as_str(),
+                    "list"
+                        | "read"
+                        | "graph"
+                        | "evidence"
+                        | "history"
+                        | "diff"
+                        | "checkpoint"
+                        | "save"
+                        | "restore"
+                        | "check_draft"
+                        | "apply_set"
+                        | "preview_set"
+                        | "rollback_set"
+                        | "change_history"
+                        | "catalog"
+                        | "skills"
+                        | "guide"
+                        | "install"
+                        | "agenda"
+                        | "update_agenda"
+                        | "notes"
+                        | "update_notes"
+                        | "preferences"
+                        | "update_preferences"
+                        | "person_apps"
+                        | "person_link"
+                        | "person_status"
+                        | "person_schema"
+                        | "person_prepare"
+                        | "person_confirm"
+                        | "person_chat"
+                        | "person_similar"
+                ),
+                "Unsupported mobile action"
+            );
             client.api(req)
         }
         _ => client.api(req),
@@ -122,7 +187,11 @@ unsafe extern "C" fn dragon_mobile_call(start: i32, bytes: *const u8, len: usize
         ensure!(!bytes.is_null() && len <= 1_500_000, "Message too large");
         let input = unsafe { std::slice::from_raw_parts(bytes, len) };
         let data = serde_json::from_slice(input)?;
-        if start == 1 { start_studio(data) } else { mobile_request(data) }
+        if start == 1 {
+            start_studio(data)
+        } else {
+            mobile_request(data)
+        }
     });
     let envelope = match result {
         Ok(Ok(value)) => json!({"value":value}),
