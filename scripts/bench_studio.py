@@ -125,7 +125,8 @@ def run(binary, readonly=False):
                 assert studio("evidence")["checks"]["checks"] == []
                 passed("index_and_evidence")
                 if readonly:
-                    for op in ("save", "checkpoint", "restore", "update_notes", "install"):
+                    for op in ("save", "checkpoint", "restore", "update_notes", "install",
+                               "apply_set", "rollback_set", "update_agenda"):
                         rejected("studio", session=sid, op=op,
                                  data=dict(path="demo.py",name="documentation",revision=0,text="test"))
                     passed("read_only")
@@ -170,6 +171,57 @@ def run(binary, readonly=False):
                 assert file.read_bytes() == b"# edited by someone else"
                 assert len(studio("history")) == 3
                 passed("concurrent_edit_during_approval")
+                assert studio("agenda") == {"revision":0,"items":[]}
+                first = dict(id="1"*32, title="التوثيق", day="2027-01-16", time="", minutes=25,
+                             priority=2, done=False, after="")
+                second = dict(first, id="2"*32, title="Review", time="14:30", after=first["id"])
+                board = {"revision":0, "items":[first, second]}
+                assert studio("update_agenda", **board)["revision"] == 1
+                rejected("studio", session=sid, op="update_agenda", data=board)
+                for invalid in (dict(first, minutes=0), dict(first, time="25:30"),
+                                dict(first, after=second["id"]), dict(first, day="2027-02-30")):
+                    rejected("studio", session=sid, op="update_agenda",
+                             data={"revision":1, "items":[invalid, second]})
+                assert studio("agenda")["items"] == [first, second]
+                passed("agenda_validation_revision_dependencies")
+                file.write_bytes(old["content"].encode())
+                note = root / "note.md"
+                note.write_bytes(b"first\n")
+                items = [dict(path="demo.py", expected_sha256=old["sha256"], content=new),
+                         dict(path="note.md", expected_sha256=studio("read",path="note.md")["sha256"],
+                              content="second\n")]
+                preview = studio("preview_set",files=items)
+                assert "note.md" in preview["diff"] and "demo.py" in preview["diff"]
+                assert preview["workspace_writes"] == 0 and studio("change_history") == []
+                request = dict(id=preview["id"],files=items)
+
+                def confirm_change(op, data, approve=True, hook=None):
+                    studio(op, **data)
+                    grant = wait(lambda s: s["approval"] or not s["busy"])["approval"]
+                    assert grant and "note.md" in grant["detail"] and "demo.py" in grant["detail"]
+                    if hook:
+                        hook()
+                    call("approve", id=grant["id"], allow=approve)
+                    return wait(lambda s: not s["busy"])["receipt"]
+
+                studio("apply_set", id=preview["id"],files=[items[0],dict(items[1],content="changed")])
+                assert wait(lambda s: not s["busy"])["receipt"]["error"]
+                assert confirm_change("apply_set", request, False)["denied"]
+                assert file.read_text() == old["content"] and note.read_bytes() == b"first\n"
+                assert confirm_change("apply_set", request, hook=lambda: note.write_bytes(b"outside"))["error"]
+                assert file.read_text() == old["content"] and note.read_bytes() == b"outside"
+                note.write_bytes(b"first\n")
+                assert confirm_change("apply_set", request)["state"] == "committed"
+                assert file.read_text() == new and note.read_bytes() == b"second\n"
+                record = studio("change_history")[0]
+                assert record["paths"] == ["demo.py","note.md"] and record["id"] == preview["id"]
+                undo = {"id":record["id"]}
+                assert confirm_change("rollback_set",undo)["state"] == "rolled_back"
+                assert file.read_text() == old["content"] and note.read_bytes() == b"first\n"
+                assert studio("change_history")[0]["state"] == "rolled_back"
+                studio("apply_set", **request)
+                assert wait(lambda s: not s["busy"])["receipt"]["error"]
+                passed("multi_file_deny_drift_commit_rollback_no_replay")
                 return results
             finally:
                 proc.terminate()

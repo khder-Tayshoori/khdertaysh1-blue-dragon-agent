@@ -57,6 +57,13 @@ fn handle(stream: &mut TcpStream, host: &str, token: &str, client: &Client) -> R
             if header("Origin") != Some(&format!("http://{host}"))
                 || header("Authorization") != Some(&format!("Bearer {token}"))
             {
+                // Closing with unread bytes can reset the connection on macOS before
+                // the client receives the denial. Discard only a small bounded body.
+                let size = header("Content-Length")
+                    .and_then(|n| n.parse::<u64>().ok())
+                    .unwrap_or(0)
+                    .min(8192);
+                let _ = std::io::copy(&mut reader.take(size), &mut std::io::sink());
                 return reply(
                     stream,
                     "403 Forbidden",

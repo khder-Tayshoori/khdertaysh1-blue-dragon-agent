@@ -252,7 +252,7 @@ fn diff(staged: &[Staged]) -> Result<String> {
     }
     Ok(value)
 }
-fn journal_path(directory: &Path, identity: &str) -> PathBuf {
+pub(crate) fn journal_path(directory: &Path, identity: &str) -> PathBuf {
     directory.join(format!("edit-{}.journal", hash(identity.as_bytes())))
 }
 fn save(path: &Path, value: &Value) -> Result<()> {

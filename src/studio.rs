@@ -1,4 +1,5 @@
 //! Private per-workspace notes and immutable text checkpoints. No project scripts.
+mod workbench;
 use crate::intelligence::code::hash;
 use crate::tools::ToolBox;
 use anyhow::{ensure, Context, Result};
@@ -120,6 +121,16 @@ pub fn request(
         "list" => tools.list_files(data["path"].as_str().unwrap_or(".")),
         "read" => tools.read_file(path()?),
         "notes" => notes(&dir),
+        "agenda" => workbench::agenda(&dir, None),
+        "update_agenda" => {
+            ensure!(writable, "Read-only session");
+            workbench::agenda(&dir, Some(data))
+        }
+        "preview_set" | "change_history" => workbench::changes(tools, &dir, op, data),
+        "apply_set" | "rollback_set" => {
+            ensure!(writable, "Read-only session");
+            workbench::changes(tools, &dir, op, data)
+        }
         "update_notes" => {
             ensure!(writable, "Read-only session");
             let text = field(data, "text")?;

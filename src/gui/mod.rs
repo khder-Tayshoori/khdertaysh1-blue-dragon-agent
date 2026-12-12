@@ -125,7 +125,9 @@ impl Client {
             Request::Studio { session, op, data } => {
                 ensure!(v.studio && session == v.session, "Stale Studio session");
                 ensure!(!v.busy, "A task is running");
-                if matches!(op.as_str(), "save" | "restore") {
+                let changes_files =
+                    matches!(op.as_str(), "save" | "restore" | "apply_set" | "rollback_set");
+                if changes_files {
                     ensure!(!v.read_only, "Read-only session");
                     v.receipt = Value::Null;
                     self.work.send(Work::Studio(op, data, None))?;

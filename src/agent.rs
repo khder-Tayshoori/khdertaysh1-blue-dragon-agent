@@ -444,7 +444,9 @@ impl Agent {
             data,
             self.tools.writable(),
         )?;
-        if matches!(op, "restore" | "save") && value["status"] == "written" {
+        if (matches!(op, "restore" | "save") && value["status"] == "written")
+            || (matches!(op, "apply_set" | "rollback_set") && value["denied"] != true)
+        {
             self.session.task_checks.invalidate();
             self.code_index.fingerprint.clear();
             self.persist()?;
