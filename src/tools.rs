@@ -722,7 +722,10 @@ impl ToolBox {
             return Ok(json!({"ok":false,"status":"cancelled"}));
         }
         if let Some(dir) = self.journal.as_ref().filter(|_| existed) {
-            crate::studio::capture(dir, relative, &old_content, "before edit")?;
+            let name = path.strip_prefix(&self.root)?.to_string_lossy();
+            #[cfg(windows)]
+            let name = name.replace('\\', "/");
+            crate::studio::capture(dir, &name, &old_content, "before edit")?;
             if self.is_cancelled()
                 || self.resolve(relative, true)? != path
                 || fs::read_to_string(&path)? != old_content

@@ -17,6 +17,18 @@ const StudioCore = (() => {
     if (rows.some(r => r.observed)) return "PARTIAL";
     return "UNVERIFIED";
   }
+  function requestCounts(context) {
+    const metrics = context?.provider_request_metrics;
+    if (!metrics) return null;
+    const data = metrics.usage;
+    const input = data?.input_tokens ?? data?.prompt_tokens;
+    const output = data?.output_tokens ?? data?.completion_tokens;
+    const valid = n => Number.isSafeInteger(n) && n >= 0;
+    if (valid(input) && valid(output)) return {input,output,reported:true};
+    const {estimated_message_tokens:m, estimated_tool_tokens:t, estimated_output_tokens:o} = metrics;
+    if (![m,t].every(valid)) return null;
+    return {input:m+t,output:valid(o) ? o : null,reported:false};
+  }
   function changes(before, after, threshold = 20) {
     if (before.length !== after.length || !before.length || before.length % 4)
       throw Error("Choose images of the same dimensions");
@@ -92,6 +104,6 @@ const StudioCore = (() => {
       throw Error("Unsupported handoff format");
     return value;
   }
-  return {status,changes,graph,redact,documentText,seal,unseal};
+  return {status,requestCounts,changes,graph,redact,documentText,seal,unseal};
 })();
 if (typeof module !== "undefined") module.exports = StudioCore;

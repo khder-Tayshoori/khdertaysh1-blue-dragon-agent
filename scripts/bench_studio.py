@@ -1,6 +1,8 @@
 """Exercise the real Studio binary against synthetic local projects; no model required."""
 import argparse
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
+import threading
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +10,54 @@ import tempfile
 import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+
+def local_generation(call, wait, sid):
+    """Run a synthetic Ollama response only when this test owns the loopback port."""
+    received = []
+
+    class Fixture(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            received.append((self.path, self.headers.get("Authorization"), body))
+            reply = json.dumps({"done": True, "response": "local fixture reply", "prompt_eval_count": 4,
+                                "eval_count": 3, "eval_duration": 500_000_000}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(reply)))
+            self.end_headers()
+            self.wfile.write(reply)
+
+        def log_message(self, *args):
+            pass
+
+    class LocalServer(HTTPServer):
+        allow_reuse_address = False
+
+    try:
+        server = LocalServer(("127.0.0.1", 11434), Fixture)
+    except OSError as error:
+        if error.errno not in (48, 98, 10048):
+            raise
+        return "local_fixture_skipped_port_in_use"
+    with server:
+        worker = threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True)
+        worker.start()
+        try:
+            call("local", session=sid, model="example:cloud", prompt="skip", pictures=[])
+            assert wait(lambda s: not s["busy"])["receipt"]["error"]
+            assert not received
+            call("local", session=sid, model="example", prompt="hello", pictures=[])
+            result = wait(lambda s: not s["busy"])
+            assert result["rows"][-1] == ["Dragon", "local fixture reply"]
+            receipt = result["receipt"]
+            assert (receipt["input"], receipt["output"], receipt["tokens_per_second"]) == (4, 3, 6)
+            assert received == [("/api/generate", None, {"model":"example", "prompt":"hello",
+                                                        "stream":False, "images":[]})]
+        finally:
+            server.shutdown()
+            worker.join(timeout=3)
+    return "local_generation_and_metrics"
 
 
 def run(binary, readonly=False):
@@ -80,6 +130,7 @@ def run(binary, readonly=False):
                                  data=dict(path="demo.py",name="documentation",revision=0,text="test"))
                     passed("read_only")
                     return results
+                passed(local_generation(call, wait, sid))
                 installed = studio("install", name="documentation")
                 assert installed["active"] is False and "documentation" in studio("skills")["skills"]
                 rejected("studio", session=sid, op="install", data={"name":"documentation"})
@@ -111,6 +162,14 @@ def run(binary, readonly=False):
                 assert file.read_text() == old["content"]
                 assert len(studio("history")) == 3
                 passed("stale_guard_and_restore")
+                studio("save", path="demo.py", expected=old["sha256"], content=new)
+                grant = wait(lambda s: s["approval"])["approval"]
+                file.write_bytes(b"# edited by someone else")
+                call("approve", id=grant["id"], allow=True)
+                assert wait(lambda s: not s["busy"])["receipt"]["error"]
+                assert file.read_bytes() == b"# edited by someone else"
+                assert len(studio("history")) == 3
+                passed("concurrent_edit_during_approval")
                 return results
             finally:
                 proc.terminate()

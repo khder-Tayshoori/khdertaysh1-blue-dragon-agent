@@ -46,6 +46,7 @@ function transcript() {
 }
 
 const pages = Array.from(document.querySelectorAll("[data-page]"));
+let lastReceiptRevision;
 let active = "Chat", projectSession, previousBusy, editorFile, notesRecord;
 let filePaths = [], versions = [], graphData, graphEdges, report, pending, usage;
 const notice = text => { el("notice").textContent = text; };
@@ -70,7 +71,7 @@ function clearProject() {
       "patchBody","compareTo","guides","diagram","symbols","focusFile","scope","importActions","print"])
     el(id).replaceChildren();
   el("filename").textContent = "Choose an existing UTF-8 file";
-  el("editor").disabled = true;
+  el("editor").disabled = el("notes").disabled = true;
   el("preview").srcdoc = "";
   clearImages();
 }
@@ -86,6 +87,7 @@ async function showPage(name) {
 window.onStudio = state => {
   if (!state.studio) return;
   if (projectSession !== state.session) {
+    lastReceiptRevision = null;
     if (projectSession) clearProject();
     previousBusy = false;
     projectSession = state.session;
@@ -102,14 +104,15 @@ window.onStudio = state => {
   const r = state.receipt;
   if (state.busy) { report = null; el("proof").replaceChildren(); }
   if (state.approval) el("approval").scrollIntoView({block:"nearest"});
-  if (!state.busy && (previousBusy || (pending && pending.revision !== state.revision)) && !state.approval) {
+  if (!state.busy && (previousBusy || (r && lastReceiptRevision !== state.revision)) && !state.approval) {
+    lastReceiptRevision = state.revision;
     if (r?.error) showIssue(new Error(r.error));
     if (r?.output != null) {
       usage = r;
       el("usage").textContent = "Last local response · " + (r.input ?? "?") + " in / " +
         r.output + " out · " + (r.tokens_per_second?.toFixed(1) ?? "—") + " tokens/s";
     }
-    if (pending && r) {
+    if (pending && r && pending.revision !== state.revision) {
       const work = pending;
       pending = null;
       el("editor").disabled = false;
@@ -242,8 +245,12 @@ listen("patch","click",()=>{
 });
 async function memory() {
   if (!notesDirty()) {
-    notesRecord = await studio("notes");
-    el("notes").value = notesRecord.text;
+    const loaded = await studio("notes");
+    if (!notesDirty()) {
+      notesRecord = loaded;
+      el("notes").value = loaded.text;
+      el("notes").disabled = false;
+    }
   }
   const builtins = await studio("catalog");
   const installed = (await studio("skills")).skills;
@@ -269,6 +276,7 @@ listen("remember","click",async()=>{
   notice("Saved in this workspace · revision "+notesRecord.revision);
 });
 listen("pin","click",()=>{
+  if (!notesRecord) throw Error("Wait for notes to load");
   const answer = [...current.rows].reverse().find(([r])=>r==="Dragon");
   if (!answer) throw Error("No answer to pin yet");
   el("notes").value += "\n"+answer[1];
@@ -406,17 +414,19 @@ function resources() {
   if (navigator.deviceMemory) node("p","Approximate device memory "+navigator.deviceMemory+" GB",info);
   if (performance.memory) node("p","Web client heap "+Math.round(performance.memory.usedJSHeapSize/1048576)+" MiB",info);
   if (usage) node("p",el("usage").textContent,info);
-  if (report?.context?.estimated_input_tokens != null)
-    node("p","Estimated input · "+report.context.estimated_input_tokens+" tokens",info);
+  const counts = !current.offline && core.requestCounts(report?.context);
+  if (counts) node("p","Last provider request · "+(counts.reported ? "reported" : "estimated")+
+    " · "+counts.input+" in / "+(counts.output ?? "?")+" out",info);
   cost();
 }
 function cost() {
   const price = el("inPrice").valueAsNumber, output = el("outPrice").valueAsNumber;
-  const inputTokens = usage?.input ?? report?.context?.estimated_input_tokens;
-  const outputTokens = usage?.output;
+  const counts = current.offline ? usage : core.requestCounts(report?.context);
+  const inputTokens = counts?.input;
+  const outputTokens = counts?.output;
   const available = [price,output,inputTokens,outputTokens].every(n=>Number.isFinite(n)&&n>=0);
   el("cost").textContent = available ?
-    "Estimated last response at your rates · $"+((price*inputTokens + output*outputTokens)/1e6).toFixed(6) :
+    "Estimated last request at your rates · $"+((price*inputTokens + output*outputTokens)/1e6).toFixed(6) :
     "A cost estimate requires input and output counts and both prices.";
 }
 el("inPrice").oninput = el("outPrice").oninput = cost;
@@ -442,7 +452,8 @@ for (const type of ["Markdown","HTML","PDF / Print","Slides"]) {
     if (!text.trim()) throw Error("Build a report or write the text first");
     if (type === "PDF / Print") {
       el("print").textContent = text;
-      window.print();
+      if (navigator.userAgent.includes("BlueDragonCompanion/1")) window.prompt("studio-print","");
+      else window.print();
     } else if (type==="Markdown") download("review.md",new Blob([text],{type:"text/markdown"}));
     else download(type==="Slides"?"slides.html":"review.html",
       new Blob([core.documentText(text,type==="Slides")],{type:"text/html"}));

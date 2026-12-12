@@ -2,7 +2,7 @@
 
 # Blue Dragon
 
-Blue Dragon is a Rust coding agent for the terminal. Open it in your project to trace a function, review a change, or investigate what a page does in the browser. The terminal shows the proposed diff before you approve a file edit.
+Blue Dragon is a Rust coding agent for the terminal. Open it in your project to trace a function, review a change, or investigate what a page does in the browser. Studio lets you open a file, review a proposed change and restore earlier text.
 
 [![Release](https://img.shields.io/github/v/release/khdertaysh1/khdertaysh1-blue-dragon-agent)](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/releases/latest) [![CI](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -26,7 +26,13 @@ The release includes platform binaries, SHA-256 checksums and browser extensions
 
 ## Task approval
 
-The terminal asks once at the start of each interactive request. The approval covers workspace edits, supported test runners, browser reads, captured file saves and normal page controls on loopback or within configured mutation scope. When an operation needs separate permission, the terminal shows the action and asks before executing it. Approving it lets the task proceed. Each new request starts with a new approval.
+In writable `tui` and Studio agent sessions, the initial prompt asks for permission to send the request to the selected model and allow direct workspace edits for that task. Commands and browser actions keep their own permission checks. Declining a task stops it before dispatch. Review the scope displayed by your client. The native desktop client can offer a broader task grant.
+
+## Studio preview on this branch
+
+Build this checkout with `cargo build --locked --release`. Run `./target/release/blue-dragon studio --no-open` in the checkout, or use `--root` before `studio` to select another project. Open the private link on the same device. Add `--offline` after `studio` for manual editing and optional local Ollama inference.
+
+The [Studio guide](docs/STUDIO.md) covers the phone layout, project memory, text history, screenshot comparison, evidence, local models, exports, encrypted handoff, the Android Companion development build and repeatable checks. The release installers above target the tagged version.
 
 ## Graphical workspace
 
@@ -49,7 +55,7 @@ Use **Sessions** to choose a workspace or continue a saved conversation. Message
 |:--|:--|
 | **AI providers** | Direct keyless Kilo and JarvisClaw gateways, user-selected quota fallback, local Ollama, personal-key OpenAI, Anthropic and OpenRouter routes |
 | **Workspace intelligence** | Tree-sitter symbols/imports/syntactic references for Rust, Python, JS and TS/TSX; bounded ranked local code search and exact file reads |
-| **Code changes** | Targeted exact-match edit and full text-file write, both behind diff approval |
+| **Code changes** | Targeted text edits and file writes with task or individual approval |
 | **Git inspection** | Working-tree status and unstaged diff |
 | **Execution** | Commands with explicit approval, timeout and bounded output |
 | **Memory & context** | Original sessions, budgeted request projection, exact recall, scoped historical project notes and evidence-linked findings |

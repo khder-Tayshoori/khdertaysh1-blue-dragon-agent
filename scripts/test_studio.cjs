@@ -32,6 +32,15 @@ test("only unambiguous call edges, never treated as runtime proof",()=>{
   assert.equal(core.graph([a,b])[0].to,"b.py");
   assert.equal(core.graph([a,b,{...b,path:"c.py"}]).length,0);
 });
+test("use paired counts from one request, distinguish estimates from reported usage",()=>{
+  const counts = metrics=>core.requestCounts({provider_request_metrics:metrics});
+  assert.deepEqual(counts({usage:{input_tokens:0,output_tokens:3}}),{input:0,output:3,reported:true});
+  assert.deepEqual(counts({usage:{prompt_tokens:4,completion_tokens:2}}),{input:4,output:2,reported:true});
+  assert.deepEqual(counts({estimated_message_tokens:5,estimated_tool_tokens:2,
+    estimated_output_tokens:1,usage:{input_tokens:10}}),{input:7,output:1,reported:false});
+  assert.equal(counts({usage:{input_tokens:8}}),null);
+  assert.equal(core.requestCounts(null),null);
+});
 test("visual tolerance, color and alpha differences",()=>{
   assert.equal(core.changes([0,1,2,255],[1,2,3,255]).changed,0);
   assert.equal(core.changes([0,1,2,255],[0,1,2,0]).changed,1);

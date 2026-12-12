@@ -46,7 +46,7 @@
         <label for="prompt">Message</label>
         <textarea id="prompt" dir="auto" rows="3" required placeholder="Ask Blue Dragon…"></textarea>
         <footer><span id="status" role="status">Connecting…</span>
-          <button type="button" id="voice" hidden>Dictate</button><button id="send" disabled>Send</button>
+          <button id="send" disabled>Send</button>
         </footer>
       </form>
     </section>
@@ -70,7 +70,7 @@
     <section data-page="Memory" hidden>
       <h1>Project memory</h1>
       <p class="hint">Private workspace notes. Only text you place in a prompt is shared with the selected model.</p>
-      <textarea id="notes" rows="12" dir="auto" placeholder="Decisions, preferences, failed approaches and next steps…" aria-label="Workspace notes"></textarea>
+      <textarea id="notes" disabled rows="12" dir="auto" placeholder="Decisions, preferences, failed approaches and next steps…" aria-label="Workspace notes"></textarea>
       <div class="bar"><button class="primary" id="remember">Save notes</button><button id="addNotes">Add to draft</button><button id="pin">Pin last answer</button></div>
       <h2>Local Markdown skills</h2><p class="hint">Review a guide before installation. Use adds it to your draft for review. No scripts or extra permissions.</p><div id="guides"></div>
     </section>

@@ -168,7 +168,7 @@ public final class Companion extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String url = r.getUrl().toString();
-                if (url.equals(base) || url.equals(base+"api") || url.equals(base+"app.js") ||
+                if (url.equals(base) || url.equals(raw) || url.equals(base+"api") || url.equals(base+"app.js") ||
                         url.equals(base+"core.js") || url.equals(base+"studio.js") || url.equals(base+"app.css"))
                     return null;
                 return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
@@ -194,7 +194,16 @@ public final class Companion extends Activity {
                 return true;
             }
             @Override public boolean onJsPrompt(WebView view, String url, String key, String value, JsPromptResult result) {
-                if (!url.equals(base) || !key.equals("studio-save") || value == null) return false;
+                if (!base.equals(url)) return false;
+                if ("studio-print".equals(key)) {
+                    result.cancel();
+                    android.print.PrintManager printer = getSystemService(android.print.PrintManager.class);
+                    if (printer == null) message("Printing unavailable on this device");
+                    else printer.print("Blue Dragon review", view.createPrintDocumentAdapter("Blue Dragon review"),
+                            new android.print.PrintAttributes.Builder().build());
+                    return true;
+                }
+                if (!"studio-save".equals(key) || value == null) return false;
                 result.cancel();
                 if (pendingExport != null || value.length() > 4000000) return true;
                 int split = value.indexOf(':');
