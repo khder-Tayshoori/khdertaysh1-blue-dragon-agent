@@ -54,6 +54,11 @@ def local_generation(call, wait, sid):
             assert (receipt["input"], receipt["output"], receipt["tokens_per_second"]) == (4, 3, 6)
             assert received == [("/api/generate", None, {"model":"example", "prompt":"hello",
                                                         "stream":False, "images":[]})]
+            answer = call("studio",session=sid,op="person_chat",
+                          data={"model":"example","messages":[{"role":"user","content":"مرحبا"}]})
+            assert answer["text"] == "local fixture reply"
+            assert "مرحبا" in received[-1][2]["prompt"] and "tools" not in received[-1][2]
+            assert call("state")["rows"] == result["rows"]
         finally:
             server.shutdown()
             worker.join(timeout=3)
@@ -121,6 +126,11 @@ def run(binary, readonly=False):
                 assert studio("person_apps")["offline"]
                 rejected("studio", session=sid, op="person_link", data={"service":"gmail"})
                 rejected("studio", session=sid, op="person_chat", data={"messages":[{"role":"tool","content":"x"}]})
+                assert studio("preferences") == {"revision":0,"text":""}
+                if not readonly:
+                    studio("update_preferences",revision=0,text="أفضّل العربية")
+                    assert studio("preferences")["revision"] == 1
+                    rejected("studio",session=sid,op="update_preferences",data={"revision":0,"text":"stale"})
                 passed("isolation")
                 assert "demo.py" in studio("list")["files"]
                 old = studio("read", path="demo.py")
@@ -144,7 +154,7 @@ def run(binary, readonly=False):
                 passed("syntax_and_declaration_review_without_writes")
                 if readonly:
                     for op in ("save", "checkpoint", "restore", "update_notes", "install",
-                               "apply_set", "rollback_set", "update_agenda"):
+                               "apply_set", "rollback_set", "update_agenda", "update_preferences"):
                         rejected("studio", session=sid, op=op,
                                  data=dict(path="demo.py",name="documentation",revision=0,text="test"))
                     passed("read_only")

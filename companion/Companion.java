@@ -24,6 +24,7 @@ public final class Companion extends Activity {
     private EditText address;
     private TextView info;
     private WebView page;
+    private VoiceController voice;
     private String draft, lastStatus = "";
     private Uri shared;
     private ValueCallback<Uri[]> selected;
@@ -61,6 +62,7 @@ public final class Companion extends Activity {
     }
 
     private void home() {
+        if (voice!=null) { voice.close();voice=null; }
         handler.removeCallbacks(watch);
         if (selected != null) selected.onReceiveValue(null);
         selected = null;
@@ -155,6 +157,7 @@ public final class Companion extends Activity {
                 .setNegativeButton("Stay",null).show());
 
         page = new WebView(this);
+        voice = new VoiceController(this,page);
         page.setSaveEnabled(false);
         WebSettings settings = page.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -168,7 +171,7 @@ public final class Companion extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String url = r.getUrl().toString();
-                if (url.equals(base) || url.equals(raw) || url.equals(base+"api") || url.equals(base+"app.js") ||
+                if (url.equals(base+"talk.js") || url.equals(base+"apps.js") || url.equals(base) || url.equals(raw) || url.equals(base+"api") || url.equals(base+"app.js") ||
                         url.equals(base+"desk.js") || url.equals(base+"core.js") || url.equals(base+"studio.js") || url.equals(base+"app.css"))
                     return null;
                 return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
@@ -195,6 +198,27 @@ public final class Companion extends Activity {
             }
             @Override public boolean onJsPrompt(WebView view, String url, String key, String value, JsPromptResult result) {
                 if (!base.equals(url)) return false;
+                if ("studio-voice".equals(key)) {
+                    result.cancel();
+                    try {
+                        JSONObject command=new JSONObject(value);
+                        view.post(()->{if (view==page && voice!=null) voice.handle(command);});
+                    } catch (Exception ignore) { message("Invalid speech action"); }
+                    return true;
+                }
+                if ("studio-connect".equals(key)) {
+                    result.cancel();
+                    if (value==null || !value.startsWith("https://connect.composio.dev/link/")) return true;
+                    Uri link=Uri.parse(value);
+                    if (!"connect.composio.dev".equals(link.getHost())) return true;
+                    new AlertDialog.Builder(Companion.this).setTitle("Link account?")
+                        .setMessage("Continue in your browser with Composio. Check the requested permissions.")
+                        .setPositiveButton("Continue",(d,i)->{
+                            try { startActivity(new Intent(Intent.ACTION_VIEW,link)); }
+                            catch (ActivityNotFoundException ex) {message("Install a browser first");}
+                        }).setNegativeButton("Cancel",null).show();
+                    return true;
+                }
                 if ("studio-print".equals(key)) {
                     result.cancel();
                     android.print.PrintManager printer = getSystemService(android.print.PrintManager.class);
@@ -272,7 +296,17 @@ public final class Companion extends Activity {
             handler.postDelayed(this,1200);
         }
     };
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) {
+        super.onRequestPermissionsResult(code,permissions,grants);
+        if (code==VoiceController.MIC && voice!=null)
+            voice.permission(grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED);
+    }
+    @Override protected void onStop() {
+        if (voice!=null) voice.leave();
+        super.onStop();
+    }
     @Override protected void onDestroy() {
+        if (voice!=null) voice.close();
         handler.removeCallbacks(watch);
         if (page!=null) { root.removeView(page); page.destroy(); page=null; }
         super.onDestroy();

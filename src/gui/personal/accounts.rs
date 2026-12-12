@@ -54,7 +54,11 @@ const CONFIG: &str = ".env.blue-dragon-connections";
 const PROFILE: &str = ".env.blue-dragon-profile";
 
 fn valid(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
 fn random_id() -> Result<String> {
@@ -69,13 +73,20 @@ fn read<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
         Err(e) => return Err(e.into()),
     };
-    ensure!(meta.is_file() && meta.len() <= 131072, "Invalid personal settings file");
+    ensure!(
+        meta.is_file() && meta.len() <= 131072,
+        "Invalid personal settings file"
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        ensure!(meta.permissions().mode() & 0o077 == 0, "Personal settings must be private (chmod 600)");
+        ensure!(
+            meta.permissions().mode() & 0o077 == 0,
+            "Personal settings must be private (chmod 600)"
+        );
     }
-    serde_json::from_slice(&fs::read(path)?).map_err(|_| anyhow::anyhow!("Invalid private settings JSON"))
+    serde_json::from_slice(&fs::read(path)?)
+        .map_err(|_| anyhow::anyhow!("Invalid private settings JSON"))
 }
 
 impl Profile {
@@ -88,7 +99,10 @@ impl Profile {
     }
 
     fn note(&mut self, action: &str, service: &str, outcome: &str) {
-        self.log.insert(0, json!({"at":chrono::Utc::now(),"service":service,"action":action,"outcome":outcome}));
+        self.log.insert(
+            0,
+            json!({"at":chrono::Utc::now(),"service":service,"action":action,"outcome":outcome}),
+        );
         self.log.truncate(100);
     }
 }
@@ -106,16 +120,29 @@ impl Transport for Broker<'_> {
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(35))
             .build()?;
-        let mut req = http.request(method, format!("https://backend.composio.dev/api/v3/{path}"))
+        let mut req = http
+            .request(
+                method,
+                format!("https://backend.composio.dev/api/v3/{path}"),
+            )
             .header("x-api-key", self.0);
         if let Some(value) = body {
             req = req.json(&value);
         }
-        let res = req.send().map_err(|_| anyhow::anyhow!("Connection interrupted. Check provider activity before retrying"))?;
-        ensure!(res.status().is_success(), "Provider returned HTTP {}", res.status().as_u16());
+        let res = req.send().map_err(|_| {
+            anyhow::anyhow!("Connection interrupted. Check provider activity before retrying")
+        })?;
+        ensure!(
+            res.status().is_success(),
+            "Provider returned HTTP {}",
+            res.status().as_u16()
+        );
         let mut buf = Vec::new();
         res.take(2_000_001).read_to_end(&mut buf)?;
-        ensure!(buf.len() <= 2_000_000, "Response too large. Narrow your request");
+        ensure!(
+            buf.len() <= 2_000_000,
+            "Response too large. Narrow your request"
+        );
         if buf.is_empty() {
             return Ok(json!({}));
         }
@@ -126,8 +153,11 @@ impl Transport for Broker<'_> {
 fn check_link(value: &str) -> Result<()> {
     let link = Url::parse(value)?;
     ensure!(
-        link.scheme() == "https" && link.host_str() == Some("connect.composio.dev")
-            && link.port().is_none() && link.username().is_empty() && link.password().is_none()
+        link.scheme() == "https"
+            && link.host_str() == Some("connect.composio.dev")
+            && link.port().is_none()
+            && link.username().is_empty()
+            && link.password().is_none()
             && link.path().starts_with("/link/"),
         "Unsupported provider link"
     );
@@ -135,14 +165,20 @@ fn check_link(value: &str) -> Result<()> {
 }
 
 fn field<'a>(data: &'a Value, name: &str) -> Result<&'a str> {
-    data[name].as_str().filter(|s| valid(s)).context("Missing or invalid identifier")
+    data[name]
+        .as_str()
+        .filter(|s| valid(s))
+        .context("Missing or invalid identifier")
 }
 
 fn permitted(service: &Service, action: &str, write: bool) -> Result<bool> {
     if service.read.iter().any(|a| a == action) {
         return Ok(false);
     }
-    ensure!(write && service.write.iter().any(|a| a == action), "Action not enabled for this installation");
+    ensure!(
+        write && service.write.iter().any(|a| a == action),
+        "Action not enabled for this installation"
+    );
     Ok(true)
 }
 
@@ -155,7 +191,21 @@ fn clean(value: &mut Value, depth: usize) {
         Value::Object(map) => {
             map.retain(|k, _| {
                 let key = k.to_lowercase();
-                !["token", "cookie", "secret", "password", "api_key", "apikey", "authorization", "base64", "attachment", "raw", "headers"].iter().any(|word| key.contains(word))
+                ![
+                    "token",
+                    "cookie",
+                    "secret",
+                    "password",
+                    "api_key",
+                    "apikey",
+                    "authorization",
+                    "base64",
+                    "attachment",
+                    "raw",
+                    "headers",
+                ]
+                .iter()
+                .any(|word| key.contains(word))
             });
             for child in map.values_mut() {
                 clean(child, depth + 1);
@@ -177,33 +227,65 @@ fn clean(value: &mut Value, depth: usize) {
 }
 
 impl Hub {
-    pub(super) fn request(&mut self, home: &Path, op: &str, data: &Value, offline: bool, read_only: bool) -> Result<Value> {
+    pub(super) fn request(
+        &mut self,
+        home: &Path,
+        op: &str,
+        data: &Value,
+        offline: bool,
+        read_only: bool,
+    ) -> Result<Value> {
         let services: Vec<Service> = serde_json::from_str(CATALOG)?;
         if offline {
             ensure!(op == "person_apps", "Connectors are unavailable offline");
-            return Ok(json!({"offline":true,"services":services,"linked":[],"configured":[],"writes":false,"log":[]}));
+            return Ok(
+                json!({"offline":true,"services":services,"linked":[],"configured":[],"writes":false,"log":[]}),
+            );
         }
         let _lock = crate::session::lock(home, "personal")?;
         let config: Config = read(&home.join(CONFIG))?;
         let mut profile: Profile = read(&home.join(PROFILE))?;
         let write = config.allow_writes && !read_only;
         if op == "person_apps" {
-            let ready: Vec<_> = config.configs.keys().filter(|key| !config.key.is_empty() && valid(&config.configs[*key])).collect();
+            let ready: Vec<_> = config
+                .configs
+                .keys()
+                .filter(|key| !config.key.is_empty() && valid(&config.configs[*key]))
+                .collect();
             let linked: Vec<_> = profile.links.keys().collect();
-            return Ok(json!({"services":services,"linked":linked,"configured":ready,"writes":write,"log":profile.log}));
+            return Ok(
+                json!({"services":services,"linked":linked,"configured":ready,"writes":write,"log":profile.log}),
+            );
         }
-        ensure!(!config.key.trim().is_empty(), "Set up the optional connection broker first");
-        let service = services.iter().find(|s| data["service"] == s.slug).context("Unknown service")?;
+        ensure!(
+            !config.key.trim().is_empty(),
+            "Set up the optional connection broker first"
+        );
+        let service = services
+            .iter()
+            .find(|s| data["service"] == s.slug)
+            .context("Unknown service")?;
         let slug = service.slug.as_str();
-        let config_id = config.configs.get(slug).filter(|v| valid(v)).context("Service not configured")?;
+        let config_id = config
+            .configs
+            .get(slug)
+            .filter(|v| valid(v))
+            .context("Service not configured")?;
         let broker = Broker(&config.key);
         if op == "person_link" {
-            ensure!(!read_only && !profile.links.contains_key(slug), "Already linked or read-only");
+            ensure!(
+                !read_only && !profile.links.contains_key(slug),
+                "Already linked or read-only"
+            );
             if profile.user.is_empty() {
                 profile.user = random_id()?;
                 profile.save(home)?;
             }
-            let value = broker.call(Method::POST, "connected_accounts/link", Some(json!({"user_id":profile.user,"auth_config_id":config_id})))?;
+            let value = broker.call(
+                Method::POST,
+                "connected_accounts/link",
+                Some(json!({"user_id":profile.user,"auth_config_id":config_id})),
+            )?;
             let link = value["redirect_url"].as_str().context("No provider link")?;
             check_link(link)?;
             let id = field(&value, "connected_account_id")?;
@@ -212,7 +294,12 @@ impl Hub {
             profile.save(home)?;
             return Ok(json!({"link":link}));
         }
-        let account = profile.links.get(slug).filter(|v| valid(v)).context("Connect this service first")?.clone();
+        let account = profile
+            .links
+            .get(slug)
+            .filter(|v| valid(v))
+            .context("Connect this service first")?
+            .clone();
         let path = format!("connected_accounts/{account}");
         let response = broker.call(Method::GET, &path, None)?;
         let status = check_owner(&response, &profile.user, &account, slug, config_id)?;
@@ -229,16 +316,27 @@ impl Hub {
         }
         if op == "person_schema" && !deleting {
             let schema = broker.call(Method::GET, &format!("tools/{action}"), None)?;
-            ensure!(schema["slug"] == action && schema["toolkit"]["slug"] == slug, "Unexpected tool metadata");
+            ensure!(
+                schema["slug"] == action && schema["toolkit"]["slug"] == slug,
+                "Unexpected tool metadata"
+            );
             return Ok(json!({"fields":schema["input_parameters"]}));
         }
         if op == "person_prepare" {
             let arguments = &data["arguments"];
-            ensure!(arguments.is_object() && arguments.to_string().len() <= 30000, "Use a small arguments object");
+            ensure!(
+                arguments.is_object() && arguments.to_string().len() <= 30000,
+                "Use a small arguments object"
+            );
             let nonce = random_id()?;
             self.pending = Some(Pending {
-                nonce: nonce.clone(), created: Instant::now(), user: profile.user.clone(),
-                account, service: slug.into(), action: action.into(), arguments: arguments.clone(),
+                nonce: nonce.clone(),
+                created: Instant::now(),
+                user: profile.user.clone(),
+                account,
+                service: slug.into(),
+                action: action.into(),
+                arguments: arguments.clone(),
             });
             return Ok(json!({"nonce":nonce,"service":slug,"action":action,"arguments":arguments}));
         }
@@ -253,43 +351,89 @@ impl Hub {
             if outcome.is_ok() && deleting {
                 profile.links.remove(slug);
             }
-            profile.note(action, slug, if outcome.is_ok() {"accepted"} else {"unconfirmed"});
-            profile.save(home).context("Action attempted. Check provider before retrying")?;
+            profile.note(
+                action,
+                slug,
+                if outcome.is_ok() {
+                    "accepted"
+                } else {
+                    "unconfirmed"
+                },
+            );
+            profile
+                .save(home)
+                .context("Action attempted. Check provider before retrying")?;
         }
         outcome
     }
 
-    fn take(&mut self, profile: &Profile, slug: &str, action: &str, nonce: &str) -> Result<Pending> {
+    fn take(
+        &mut self,
+        profile: &Profile,
+        slug: &str,
+        action: &str,
+        nonce: &str,
+    ) -> Result<Pending> {
         let p = self.pending.take().context("Review the action first")?;
-        ensure!(p.created.elapsed() < Duration::from_secs(120) &&
-            p.nonce == nonce && p.service == slug && p.action == action && p.user == profile.user &&
-            profile.links.get(slug) == Some(&p.account), "Review expired or changed");
+        ensure!(
+            p.created.elapsed() < Duration::from_secs(120)
+                && p.nonce == nonce
+                && p.service == slug
+                && p.action == action
+                && p.user == profile.user
+                && profile.links.get(slug) == Some(&p.account),
+            "Review expired or changed"
+        );
         Ok(p)
     }
 }
 
-fn check_owner<'a>(v: &'a Value, user: &str, id: &str, service: &str, config: &str) -> Result<&'a str> {
-    ensure!(!user.is_empty() && v["user_id"] == user && v["id"] == id &&
-        v["toolkit"]["slug"] == service && v["auth_config"]["id"] == config,
-        "Connection does not match this profile");
+fn check_owner<'a>(
+    v: &'a Value,
+    user: &str,
+    id: &str,
+    service: &str,
+    config: &str,
+) -> Result<&'a str> {
+    ensure!(
+        !user.is_empty()
+            && v["user_id"] == user
+            && v["id"] == id
+            && v["toolkit"]["slug"] == service
+            && v["auth_config"]["id"] == config,
+        "Connection does not match this profile"
+    );
     field(v, "status")
 }
 
 fn execute(broker: &impl Transport, p: &Pending) -> Result<Value> {
     if p.action == "disconnect" {
-        let result = broker.call(Method::DELETE, &format!("connected_accounts/{}",p.account), None)?;
-        ensure!(result["success"] != false && result["error"].is_null(), "Disconnect not confirmed");
+        let result = broker.call(
+            Method::DELETE,
+            &format!("connected_accounts/{}", p.account),
+            None,
+        )?;
+        ensure!(
+            result["success"] != false && result["error"].is_null(),
+            "Disconnect not confirmed"
+        );
         return Ok(json!({"disconnected":true}));
     }
     let body = json!({"connected_account_id":p.account,"user_id":p.user,"arguments":p.arguments});
-    let result = broker.call(Method::POST, &format!("tools/execute/{}", p.action), Some(body))?;
+    let result = broker.call(
+        Method::POST,
+        &format!("tools/execute/{}", p.action),
+        Some(body),
+    )?;
     if result["successful"] != true || !result["error"].is_null() {
         bail!("Provider did not confirm this action. Check the account before trying again");
     }
     let mut data = result["data"].clone();
     clean(&mut data, 0);
     let output = serde_json::to_string_pretty(&data)?;
-    Ok(json!({"display":output.chars().take(30000).collect::<String>(),"limited":output.chars().count()>30000}))
+    Ok(
+        json!({"display":output.chars().take(30000).collect::<String>(),"limited":output.chars().count()>30000}),
+    )
 }
 
 #[cfg(test)]
@@ -317,7 +461,10 @@ mod tests {
         assert!(permitted(service, "UNKNOWN", true).is_err());
         let data = json!({"id":"ca1","user_id":"user1","status":"ACTIVE","toolkit":{"slug":"gmail"},"auth_config":{"id":"ac1"}});
         assert!(check_owner(&data, "user2", "ca1", "gmail", "ac1").is_err());
-        assert_eq!(check_owner(&data, "user1", "ca1", "gmail", "ac1").unwrap(), "ACTIVE");
+        assert_eq!(
+            check_owner(&data, "user1", "ca1", "gmail", "ac1").unwrap(),
+            "ACTIVE"
+        );
         let profile = Profile {
             user: "user1".into(),
             links: BTreeMap::from([("gmail".into(), "ca1".into())]),
@@ -326,8 +473,12 @@ mod tests {
         let action = "GMAIL_FETCH_EMAILS";
         let mut hub = Hub {
             pending: Some(Pending {
-                nonce: "once".into(), created: Instant::now(), user: "user1".into(),
-                account: "ca1".into(), service: "gmail".into(), action: action.into(),
+                nonce: "once".into(),
+                created: Instant::now(),
+                user: "user1".into(),
+                account: "ca1".into(),
+                service: "gmail".into(),
+                action: action.into(),
                 arguments: json!({"max_results":2}),
             }),
         };

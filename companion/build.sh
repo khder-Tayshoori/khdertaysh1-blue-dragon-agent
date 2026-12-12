@@ -11,7 +11,7 @@ mkdir -p "$out"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/classes" "$tmp/dex"
-javac -encoding UTF-8 --release 8 -classpath "$platform" -d "$tmp/classes" Companion.java
+javac -encoding UTF-8 --release 8 -classpath "$platform" -d "$tmp/classes" Companion.java VoiceController.java
 jar cf "$tmp/code.jar" -C "$tmp/classes" .
 "$tools/d8" --lib "$platform" --min-api 26 --output "$tmp/dex" "$tmp/code.jar"
 "$tools/aapt2" link -o "$tmp/base.apk" -I "$platform" --manifest AndroidManifest.xml

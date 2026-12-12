@@ -121,6 +121,27 @@ pub fn request(
         "list" => tools.list_files(data["path"].as_str().unwrap_or(".")),
         "read" => tools.read_file(path()?),
         "notes" => notes(&dir),
+        "preferences" | "update_preferences" => {
+            let home = sessions.parent().context("Missing home")?;
+            let path = home.join(".env.blue-dragon-preferences");
+            let _lock = crate::session::lock(home, "preferences")?;
+            let old = if path.try_exists()? {
+                read(&path)?
+            } else {
+                json!({"revision":0,"text":""})
+            };
+            if op == "preferences" {
+                return Ok(old);
+            }
+            ensure!(writable, "Read-only session");
+            let text = field(data, "text")?;
+            ensure!(text.len() <= 8192, "Keep personal notes under 8 KiB");
+            ensure!(old["revision"] == data["revision"], "Refresh notes first");
+            let revision = old["revision"].as_u64().context("Invalid revision")? + 1;
+            let value = json!({"revision":revision,"text":text});
+            write(home, ".env.blue-dragon-preferences", &value)?;
+            Ok(value)
+        }
         "check_draft" => workbench::inspect(tools, data),
         "agenda" => workbench::agenda(&dir, None),
         "update_agenda" => {

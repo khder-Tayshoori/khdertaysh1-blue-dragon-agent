@@ -3,6 +3,12 @@
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService"/></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    </queries>
     <application android:allowBackup="false" android:usesCleartextTraffic="true"
         android:label="Blue Dragon" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Companion" android:exported="true" android:launchMode="singleTop"
