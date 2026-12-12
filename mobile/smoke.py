@@ -16,7 +16,7 @@ def adb(*args, timeout=60):
                           encoding="utf-8", errors="replace").stdout
 
 
-def find(label, *, tap=False, limit=45, scroll=False):
+def find(label, *, tap=False, limit=60, scroll=False):
     until = time.monotonic() + limit
     labels = []
     while time.monotonic() < until:
@@ -26,8 +26,19 @@ def find(label, *, tap=False, limit=45, scroll=False):
             tree = ElementTree.fromstring(adb("exec-out", "cat", "/sdcard/dragon-screen.xml"))
         except (ElementTree.ParseError, subprocess.SubprocessError):
             continue
+        # During cold boot the stock emulator launcher can block the foreground.
+        # Never dismiss an ANR belonging to the application under test.
+        nodes=list(tree.iter("node"))
+        if any(n.get("text") in ("Quickstep isn't responding","Quickstep isn’t responding") for n in nodes):
+            wait=next((n for n in nodes if n.get("text")=="Wait"),None)
+            if wait is not None:
+                a,b,c,d=map(int,re.findall(r"\d+",wait.get("bounds")))
+                adb("shell","input","tap",str((a+c)//2),str((b+d)//2))
+                print("Waiting for the emulator launcher to settle",flush=True)
+                time.sleep(4)
+            continue
         labels = []
-        for el in tree.iter("node"):
+        for el in nodes:
             names = [el.get("text", ""), el.get("content-desc", "")]
             labels.extend(n for n in names if n)
             if not any(label == n.strip() for n in names):
@@ -65,6 +76,9 @@ def capture(name):
 
 
 apk = Path("mobile/app/build/outputs/apk/catalog/app-catalog.apk" if catalog else "mobile/candidates/Blue-Dragon-Mobile-preview.apk")
+assert adb("shell","getprop","ro.kernel.qemu").strip()=="1", "Disposable emulator required"
+if not catalog:
+    time.sleep(12)
 assert "Success" in adb("install","-r",str(apk),timeout=120)
 adb("shell","settings","put","system","font_scale","1.0")
 adb("shell","wm","size","1080x1920" if catalog else "1080x2200")
@@ -72,8 +86,9 @@ adb("shell","wm","density","360")
 adb("shell","svc","wifi","disable")
 adb("shell","svc","data","disable")
 try:
+    time.sleep(5)
     launch()
-    find("Open Studio")
+    find("Open Studio",limit=85)
     capture("01-home")
     if catalog:
         for name in ("icon.png","feature.png"):
@@ -110,7 +125,9 @@ try:
         print("Approved new file survived a full process restart")
     print("Standalone restart and offline Studio passed without another application")
 finally:
+    adb("shell","am","force-stop",package)
     adb("shell","svc","wifi","enable")
     adb("shell","svc","data","enable")
-    adb("shell","wm","density","reset")
-    adb("shell","wm","size","reset")
+    if catalog:
+        adb("shell","wm","density","reset")
+        adb("shell","wm","size","reset")
