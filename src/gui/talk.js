@@ -337,11 +337,11 @@ const talk=typeof document==="undefined"?null:(()=>{
     notice("Review the text and tap Save to keep it.");
   });
   on("useProfile",()=>append(el("preferences").value));
-  function search() {
+  function search(matches) {
     const box=el("passages");box.replaceChildren();
     if(!docs.length)return;
-    node("p",docs.length+" excerpts · Top matches",box);
-    for(const d of TalkCore.passages(docs,el("docQuery").value.slice(0,256))) {
+    node("p",docs.length+(matches?" excerpts · Semantic matches":" excerpts · Top matches"),box);
+    for(const d of matches||TalkCore.passages(docs,el("docQuery").value.slice(0,256))) {
       const item=node("details",null,box);
       node("summary",d.label+" · "+d.text.slice(0,85),item);
       node("pre",d.text,item).dir="auto";
@@ -371,6 +371,17 @@ const talk=typeof document==="undefined"?null:(()=>{
       }
     }
     docs=result;search();
+  });
+  on("meaning",async()=>{
+    const q=el("docQuery").value.trim(),model=el("embeddingModel").value.trim(),version=docVersion;
+    if(!offline || !model || !q || !docs.length)throw Error("Choose documents, a search query and a local embedding model");
+    if(docs.length>32)throw Error("Choose a smaller file with at most 32 excerpts");
+    clearTimeout(queryTimer);
+    const input=[q,...docs.map(d=>d.text)];
+    const {scores}=await studio("person_similar",{model,input});
+    if(version!==docVersion || q!==el("docQuery").value.trim())return;
+    const ranked=docs.map((d,i)=>({...d,score:scores[i]})).sort((a,b)=>b.score-a.score);
+    search(ranked.slice(0,5));
   });
   let queryTimer;
   el("docQuery").oninput=()=>{clearTimeout(queryTimer);queryTimer=setTimeout(search,200);};
@@ -411,7 +422,7 @@ const talk=typeof document==="undefined"?null:(()=>{
     clear();clearDocs();profile=null;offline=state.offline;notified.clear();alerts=false;
     el("preferences").value=el("talkModel").value=el("dailyItems").textContent="";
     el("briefOn").checked=el("continueCall").checked=false;
-    el("talkModelBox").hidden=el("visionBox").hidden=!offline;
+    el("semanticBox").hidden=el("talkModelBox").hidden=el("visionBox").hidden=!offline;
     el("snapScreen").hidden=!navigator.mediaDevices?.getDisplayMedia;
     el("voicePolicy").textContent=offline?
       "Local mode · On-device voice only. Choose an installed Ollama model for answers. Typing is always available.":

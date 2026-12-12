@@ -99,6 +99,11 @@
         <p class="hint">Choose local TXT, Markdown, CSV or a prepared document index. Search happens in this tab. Tap an excerpt to put it into your draft.</p>
         <input type="file" multiple id="docFiles" accept=".txt,.md,.csv,.bdnotes" aria-label="Local documents">
         <input type="search" id="docQuery" placeholder="Search words in English or Arabic" aria-label="Find text">
+        <div id="semanticBox">
+          <label>Local embedding model<input id="embeddingModel" placeholder="Installed Ollama embedding model"></label>
+          <button id="meaning">Match by meaning</button>
+          <p class="hint">Send only this query and up to 32 loaded excerpts to your local embedding model. Smaller batches work best on a phone.</p>
+        </div>
         <button id="forgetDocs">Clear documents</button><div id="passages"></div>
       </details>
       <details><summary>Morning brief and reminders</summary>
@@ -171,6 +176,12 @@
           <p class="hint">The request includes the selected source text. Review it in Chat, then send. Return here to load the reply into the drafts.</p>
           <label>Goal<textarea id="goal" rows="3" dir="auto" placeholder="Extract a function and update its callers"></textarea></label>
           <div class="bar"><button id="draftChanges">Prepare request</button><button id="useProposal">Load last reply</button></div>
+          <h3>Compare local solutions</h3>
+          <label>One to three installed Ollama models<input id="modelList" placeholder="model-a, model-b, model-c" spellcheck="false"></label>
+          <label><input type="checkbox" id="fixCandidate"> Give each model one retry for syntax errors</label>
+          <p class="hint">Runs sequentially. Checks changed files against disk and available parsers. You choose whether to load a result. No project tests run here.</p>
+          <div class="bar"><button id="compareModels">Compare proposals</button><button id="cancelCompare" disabled>Stop comparison</button></div>
+          <pre id="modelStats"></pre><div id="candidates"></div>
         </details>
         <div class="bar"><button id="previewSet">Compare with disk</button><button id="applySet" class="primary" disabled>Review and apply</button></div>
         <div id="groupChecks" role="status"></div>

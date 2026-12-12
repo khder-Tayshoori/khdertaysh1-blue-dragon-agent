@@ -104,6 +104,17 @@ window.addEventListener("load", async()=>{
     check(get("groupDiff").textContent.includes("return 5"),"preview");
     get("undoDrafts").click(); await settle();
     check(get("applySet").disabled,"preview invalidated");
+    const usual=fixtures.person_chat;
+    fixtures.person_chat={text:JSON.stringify({files:[{path:"a.py",content:"x = 7"}]})};
+    window.confirm=()=>true;
+    get("modelList").value="first, second, third";get("goal").value="Use seven";
+    get("compareModels").click();
+    for(let k=0;k<6;k++)await settle();
+    check(get("candidates").children.length===3,"three proposals");
+    get("candidates").querySelector("button").click();await settle();
+    check(get("staged").querySelector("textarea")?.value==="x = 7","load candidate for review");
+    check(get("applySet").disabled && !get("candidates").children.length,"no automatic edits");
+    fixtures.person_chat=usual;
     await showPage("Today");
     get("quick").value="اجتماع ١٤:٣٠ ٣٠د !١\nWrite docs 15m";
     get("saveTasks").click(); await settle();

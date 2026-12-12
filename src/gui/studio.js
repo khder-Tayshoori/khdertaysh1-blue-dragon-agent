@@ -76,6 +76,7 @@ function clearProject() {
   clearImages();
 }
 async function showPage(name) {
+  if (active==="Changes" && name!=="Changes") desk.discardCandidates();
   if (active==="Talk" && name!=="Talk") talk.end();
   if (active==="Apps" && name!=="Apps") apps.leave();
   active = name;

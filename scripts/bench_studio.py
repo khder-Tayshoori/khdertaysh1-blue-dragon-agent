@@ -22,6 +22,8 @@ def local_generation(call, wait, sid):
             received.append((self.path, self.headers.get("Authorization"), body))
             reply = json.dumps({"done": True, "response": "local fixture reply", "prompt_eval_count": 4,
                                 "eval_count": 3, "eval_duration": 500_000_000}).encode()
+            if self.path == "/api/embed":
+                reply = json.dumps({"embeddings": [[0, 2], [3, 0], [0, 7]]}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(reply)))
@@ -59,6 +61,11 @@ def local_generation(call, wait, sid):
             assert answer["text"] == "local fixture reply"
             assert "مرحبا" in received[-1][2]["prompt"] and "tools" not in received[-1][2]
             assert call("state")["rows"] == result["rows"]
+            scores = call("studio", session=sid, op="person_similar",
+                          data={"model":"embed","input":["plan","unrelated","agenda"]})
+            assert scores["scores"] == [0, 1]
+            assert received[-1] == ("/api/embed", None, {"model":"embed","truncate":False,
+                                                         "input":["plan","unrelated","agenda"]})
         finally:
             server.shutdown()
             worker.join(timeout=3)

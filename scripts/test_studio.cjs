@@ -205,3 +205,12 @@ test("link policy and connector allowlist",()=>{
     assert.ok(!s.read.some(a=>s.write.includes(a)));
   }
 });
+
+test("local comparison separates incomplete syntax coverage, parse failures and transport failures",()=>{
+  const {assess,rank}=deskCore;
+  const rows=[{error:"failed",ms:1},{report:assess({reviews:[{has_errors:true}]},1),ms:2},
+    {report:assess({},1),ms:3},{report:assess({reviews:[{limited:true}]},1),ms:4},
+    {report:assess({reviews:[{}]},1),ms:6},{report:assess({reviews:[{}]},1),ms:5}];
+  assert.deepEqual(rows.sort(rank).map(r=>r.ms),[5,6,3,4,2,1]);
+  assert.equal(rows.filter(r=>r.report?.complete).length,2);
+});

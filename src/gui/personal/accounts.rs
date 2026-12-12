@@ -217,10 +217,8 @@ fn clean(value: &mut Value, depth: usize) {
                 clean(item, depth + 1);
             }
         }
-        Value::String(s) => {
-            if s.len() > 4000 {
-                s.truncate(s.floor_char_boundary(4000));
-            }
+        Value::String(s) if s.len() > 4000 => {
+            s.truncate(s.floor_char_boundary(4000));
         }
         _ => {}
     }

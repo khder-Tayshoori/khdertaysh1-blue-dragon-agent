@@ -227,6 +227,57 @@ pub fn request(
     }
 }
 
+/// Rank a small, explicitly selected corpus without persisting the vectors.
+pub(crate) fn similar(data: &Value) -> Result<Value> {
+    let model = field(data, "model")?;
+    let input: Vec<String> = serde_json::from_value(data["input"].clone())?;
+    ensure!(
+        !model.is_empty() && model.len() <= 160 && !model.to_lowercase().contains("cloud"),
+        "Choose a local embedding model"
+    );
+    ensure!(
+        (2..=33).contains(&input.len())
+            && input.iter().all(|s| !s.trim().is_empty() && s.len() <= 6000)
+            && input.iter().map(String::len).sum::<usize>() <= 64000,
+        "Select a question and up to 32 excerpts within 64 KB"
+    );
+    let response = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(90))
+        .build()?
+        .post("http://127.0.0.1:11434/api/embed")
+        .json(&json!({"model":model,"input":input,"truncate":false}))
+        .send()
+        .context("Start local Ollama and install the embedding model")?;
+    ensure!(response.status().is_success(), "Local embedding failed");
+    let mut bytes = Vec::new();
+    response.take(8_000_001).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() <= 8_000_000, "Embedding response too large");
+    #[derive(serde::Deserialize)]
+    struct Reply {
+        embeddings: Vec<Vec<f64>>,
+    }
+    let mut rows = serde_json::from_slice::<Reply>(&bytes)?.embeddings;
+    ensure!(rows.len() == input.len(), "Missing embedding");
+    let width = rows[0].len();
+    for row in &mut rows {
+        let norm = row.iter().map(|x| x * x).sum::<f64>().sqrt();
+        ensure!(
+            row.len() == width && norm.is_finite() && norm > 0.0,
+            "Invalid embedding"
+        );
+        for x in row {
+            *x /= norm;
+        }
+    }
+    let scores: Vec<f64> = rows[1..]
+        .iter()
+        .map(|v| v.iter().zip(&rows[0]).map(|(x, y)| x * y).sum())
+        .collect();
+    Ok(json!({"scores":scores}))
+}
+
 // The offline path never uses the general provider, tool loop, proxies or redirects.
 pub fn local(model: &str, prompt: &str, pictures: &[String]) -> Result<Value> {
     use base64::Engine;

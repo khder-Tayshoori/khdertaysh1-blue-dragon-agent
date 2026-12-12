@@ -27,6 +27,10 @@ impl Personal {
     }
 
     pub(super) fn run(&mut self, agent: &Agent, op: &str, data: &Value) -> Result<Value> {
+        if op == "person_similar" {
+            ensure!(self.offline, "Document ranking requires local mode");
+            return crate::studio::similar(data);
+        }
         if op == "person_chat" {
             let messages = conversation(data)?;
             if self.offline {

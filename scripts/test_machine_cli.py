@@ -8,7 +8,7 @@ import sys
 import tempfile
 import threading
 
-from test_gui import check_gui
+from test_gui import check_gui, check_personal
 from bench_studio import run as bench_studio
 
 
@@ -52,6 +52,7 @@ def main(binary):
         session = json.loads((Path(env['BLUE_DRAGON_HOME']) / 'sessions' / (single['session'] + '.json')).read_text())
         assert session['compact_context'] and session['last_report']['context']['projection_level'] >= 1
         check_gui(cli, env, single["session"])
+        check_personal(cli, env, packets)
         server.shutdown()
         for readonly in (False, True):
             print("Studio benchmark", bench_studio(binary, readonly))
