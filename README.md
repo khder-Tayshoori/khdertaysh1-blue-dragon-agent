@@ -2,9 +2,13 @@
 
 # Blue Dragon
 
-Blue Dragon is a Rust coding agent for the terminal. Open it in your project to trace a function, review a change, or investigate what a page does in the browser. The terminal shows the proposed diff before you approve a file edit.
+Blue Dragon is a Rust coding agent for the terminal. Open it in your project to trace a function, review a change, or investigate what a page does in the browser. Studio lets you open a file, review a proposed change and restore earlier text.
 
 [![Release](https://img.shields.io/github/v/release/khder-Tayshoori/khdertaysh1-blue-dragon-agent)](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/releases/latest) [![CI](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+## Android app preview
+
+[Blue Dragon Mobile](mobile/README.md) embeds the Rust workspace in a standalone Android application. Try the preview APK from this draft’s **Blue Dragon Mobile** checks. It can edit files and plan tasks without a terminal. Model services are optional. The Android ARM64 CLI below is a separate download.
 
 ## Quick Start
 
@@ -23,6 +27,21 @@ curl -fsSL https://raw.githubusercontent.com/khder-Tayshoori/khdertaysh1-blue-dr
 ```
 
 The release includes platform binaries, SHA-256 checksums and browser extensions. For a first session on your phone, follow the Termux walkthrough. [Downloads](https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/releases/tag/v1.1.14.4) · [Termux walkthrough](docs/FIRST_SESSION.md) · [Install and update](docs/INSTALL.md)
+
+## Task approval
+
+In writable `tui` and Studio agent sessions, the initial prompt asks for permission to send the request to the selected model and allow direct workspace edits for that task. Commands and browser actions keep their own permission checks. Declining a task stops it before dispatch. Review the scope displayed by your client. The native desktop client can offer a broader task grant.
+
+## Studio preview on this branch
+
+Build this checkout with `cargo build --locked --release`. Run `./target/release/blue-dragon studio --no-open` in the checkout, or use `--root` before `studio` to select another project. Open the private link on the same device. Add `--offline` after `studio` for manual editing and optional local Ollama inference.
+
+- In [Talk and Apps](docs/PERSONAL.md), speak with the personal assistant, search selected documents, review your day and optionally link a service. Compare up to three local coding models in **Changes**. Account setup and permissions are separate.
+- In **Files**, check a draft for syntax errors and compare declarations before saving. In **Changes**, review up to four small files together, apply an approved diff and roll back a group after rechecking the files.
+- In **Today**, capture tasks in Arabic or English, plan around appointments and prerequisites, start a focus timer or export a local calendar file.
+- The [Studio guide](docs/STUDIO.md) also covers project notes, version history, screenshot comparison, local models, encrypted handoff and building the Android Companion for development.
+
+The release installers above target the tagged version.
 
 ## Graphical workspace
 
@@ -43,9 +62,9 @@ Use **Sessions** to choose a workspace or continue a saved conversation. Message
 
 | Area | What is currently available |
 |:--|:--|
-| **AI providers** | Direct keyless Kilo and JarvisClaw gateways, user-selected quota fallback, local Ollama |
+| **AI providers** | Direct keyless Kilo and JarvisClaw gateways, user-selected quota fallback, local Ollama, personal-key OpenAI, Anthropic and OpenRouter routes |
 | **Workspace intelligence** | Tree-sitter symbols/imports/syntactic references for Rust, Python, JS and TS/TSX; bounded ranked local code search and exact file reads |
-| **Code changes** | Targeted exact-match edit and full text-file write, both behind diff approval |
+| **Code changes** | Targeted text edits and file writes with task or individual approval |
 | **Git inspection** | Working-tree status and unstaged diff |
 | **Execution** | Commands with explicit approval, timeout and bounded output |
 | **Memory & context** | Original sessions, budgeted request projection, exact recall, scoped historical project notes and evidence-linked findings |
@@ -56,7 +75,7 @@ Use **Sessions** to choose a workspace or continue a saved conversation. Message
 | **Planning & evidence** | Saved task steps, bounded tool-action report, resume, exact native-result acceptance checks with freshness tracking |
 | **Network & files** | Approved text web fetch, directory creation, file metadata |
 | **Real browser** | Connect via CDP or a paired Firefox/Chromium extension to inspect page DOM, click/fill, JavaScript, network metadata, console, bounded source and local screenshots |
-| **Parallel code review** | `/swarm PATH \| TASK` runs implementation and test reviewers concurrently and collects their evidence. |
+| **Parallel code review** | `/swarm PATH \| TASK` runs implementation and test reviewers concurrently and collects their evidence. In the same parent session, use `/swarm resume REVIEWER_ID` to finish an incomplete report from saved reads. A written report can be displayed again without contacting the provider. |
 | **JavaScript review** | Search saved source files, follow imports and named calls across cached modules, and inspect assignments within a function. Findings cite source locations and identify unresolved paths. |
 | **Recorded HTTP requests** | `/httpflow EVIDENCE_ID [OFFSET]` pages through network observations already captured by the browser. |
 | **Web search and desktop editor** | `/websearch WORDS` uses a configured JSON-enabled SearXNG instance. `/desktop open PATH` opens a workspace text file in an installed editor. |
@@ -82,3 +101,19 @@ cargo clippy --locked --all-targets -- -D warnings
 ```
 
 Start a source build with `./target/release/blue-dragon tui`. See the [architecture](docs/ARCHITECTURE.md), [documentation index](docs/README.md), [release history](docs/RELEASE_NOTES.md), and [third-party notices](third_party/NOTICE.md).
+
+
+For a 30-turn continuity trial on a Termux device, run `python scripts/accept_context_continuity.py --field "$(command -v blue-dragon)"` from the source checkout. The trial uses temporary project and session directories, a local HTTP provider, a simulated 429 and a dropped connection. It checks saved reads and session continuity across three CLI processes with compact mode enabled.
+
+In `/swarm fix`, test and implementation workers can edit existing files and create tests inside assigned directories in detached Git checkouts. The parent tests the pinned changes in an integration checkout and presents the combined diff for one journaled workspace application. A stale base, overlapping changes, or a combined proposal beyond the bounded edit limits stops integration before the project write.
+
+Local code search caches a per-file inverted term index alongside Tree-sitter. Changed content rebuilds that file's postings. Set `BLUE_DRAGON_INDEX_SCALE=2` to double the default 500-file / 12 MB scan budget. Supported scale factors are 1 through 4. Each search reports the coverage it actually achieved.
+
+### Local review commands in chat and Termux
+
+- `/critic` refreshes the bounded workspace index and reviews declared checks and plan steps for missing, limited or stale evidence.
+- `/openapi-diff BEFORE.json | AFTER.json` lists added, removed and changed inline HTTP operation objects in two local OpenAPI 3.x JSON files. It does not resolve shared components or classify compatibility.
+- `/diagnostics SOURCE | REPORT.json` maps a saved LSP publishDiagnostics notification or a single rustc/Cargo JSON diagnostic to the enclosing source declaration by line. The result identifies the current source hash. The diagnostic may describe an older version.
+- `/dag TASKS.json` validates a local dependency plan and shows its layers and ready tasks. For example, `[{"id":"build","completed":true},{"id":"test","depends_on":["build"]}]` makes `test` ready. Completion flags are supplied by the user. This command schedules no processes.
+
+MCP clients can launch `blue-dragon review-mcp` over stdio to call `compare_openapi` and `plan_dependencies` on JSON values supplied by the client. Both tools operate in memory.

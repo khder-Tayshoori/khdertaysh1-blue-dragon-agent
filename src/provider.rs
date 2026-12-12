@@ -36,7 +36,21 @@ impl Provider {
                 "Kilo free access requires a free model ID and no credential; use --provider kilo"
             );
         }
-        let anthropic = parsed.host_str() == Some("api.anthropic.com");
+        let anthropic = parsed.host_str() == Some("api.anthropic.com")
+            || (std::env::var("BLUE_DRAGON_ANTHROPIC_ENDPOINT")
+                .ok()
+                .as_deref()
+                == Some(base_url)
+                && !matches!(
+                    parsed.host_str(),
+                    Some(
+                        "ai-gateway.kilo.ai"
+                            | "api.kilo.ai"
+                            | "api.jarvisclaw.ai"
+                            | "openrouter.ai"
+                            | "api.openai.com"
+                    )
+                ));
         let url = if anthropic {
             format!("{}/messages", base_url)
         } else {
@@ -298,6 +312,10 @@ impl Provider {
     pub fn model(&self) -> &str {
         &self.model
     }
+    pub(crate) fn conversation(&self, messages: &[Value]) -> Result<Value> {
+        self.request(messages, Value::Null, false, false, |_| {}, || false)
+    }
+
     pub fn complete(&self, messages: &[Value], tools: Value) -> Result<Value> {
         self.request(messages, tools, false, false, |_| {}, || false)
     }
@@ -399,6 +417,10 @@ impl Provider {
         delta: impl FnMut(&str),
         cancelled: impl FnMut() -> bool,
     ) -> Result<Value> {
+        // Only plain conversation omits the tool fields on the wire.
+        // Recovery turns keep their explicit empty tool list.
+        let plain = tools.is_null();
+        let tools = if plain { json!([]) } else { tools };
         crate::provider_contract::preflight(messages, &tools, &self.model)?;
         let mut payload = if self.anthropic {
             crate::anthropic::request_body(messages, &tools, &self.model)?
@@ -418,12 +440,7 @@ impl Provider {
                 json!("required")
             };
         }
-        if tools.as_array().is_some_and(Vec::is_empty)
-            && (self.url.starts_with("https://api.groq.com/")
-                || self
-                    .url
-                    .starts_with("https://generativelanguage.googleapis.com/"))
-        {
+        if plain {
             if let Some(body) = payload.as_object_mut() {
                 body.remove("tools");
                 body.remove("tool_choice");
@@ -617,6 +634,19 @@ mod reliability_tests {
     use super::*;
     fn tools() -> Value {
         json!([{"type":"function","function":{"name":"write_file","parameters":{"type":"object"}}}])
+    }
+    #[test]
+    fn conversation_omits_both_tool_fields() {
+        let body = json!({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Hello"}}]});
+        let (base, worker) =
+            crate::test_support::http(vec![("application/json", body.to_string())]);
+        let provider = Provider::new(&base, "fixture".into(), None).unwrap();
+        let turns = [json!({"role":"user","content":"Hi"})];
+        assert_eq!(provider.conversation(&turns).unwrap()["content"], "Hello");
+        let requests = worker.join().unwrap();
+        assert_eq!(requests[0]["messages"], json!(turns));
+        assert!(requests[0].get("tools").is_none());
+        assert!(requests[0].get("tool_choice").is_none());
     }
     #[test]
     fn nonstream_stop_causes_and_bad_batches_never_become_executable_messages() {

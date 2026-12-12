@@ -1,53 +1,272 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Blue Dragon · Workspace</title>
-    <link rel="stylesheet" href="/app.css" />
-    <script defer src="/app.js"></script>
-  </head>
-  <body>
-    <header>
-      <strong>Blue Dragon</strong><span id="model"></span
-      ><button id="sessions" aria-expanded="false">Sessions</button>
-    </header>
-    <aside id="panel" hidden>
-      <h2>Workspaces &amp; sessions</h2>
-      <form id="open">
-        <label for="workspace">Workspace directory</label
-        ><input id="workspace" required dir="auto" /><button>
-          New session
-        </button>
-      </form>
-      <div id="saved"></div>
-    </aside>
-    <main>
-      <div class="context">
-        <h1>Conversation</h1>
-        <div id="root"></div>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Blue Dragon · Workspace</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/core.js"></script>
+  <script defer src="/app.js"></script>
+  <script defer src="/studio.js"></script>
+  <script defer src="/desk.js"></script>
+  <script defer src="/apps.js"></script>
+  <script defer src="/talk.js"></script>
+</head>
+<body>
+  <header>
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#65deff" d="M1 2 25 7 31 17 17 15 23 19 13 30 15 20 4 26 8 15 22 12 11 10Z"/><path fill="#286eff" d="m1 2 7 13 14-3-11-2Z"/></svg>
+    <strong id="brand">Blue Dragon</strong><span id="model"></span>
+    <button id="sessions" aria-expanded="false">Sessions</button>
+  </header>
+  <aside id="panel" hidden>
+    <h2>Workspaces &amp; sessions</h2>
+    <form id="open">
+      <label for="workspace">Workspace directory</label>
+      <input id="workspace" required dir="auto"><button>New session</button>
+    </form>
+    <div id="saved"></div>
+  </aside>
+  <main>
+    <div class="context"><div id="root"></div><span id="mode"></span></div>
+    <nav id="views" hidden aria-label="Studio"></nav>
+    <p id="error" role="alert"></p>
+    <section id="approval" hidden>
+      <h2>Approval requested</h2>
+      <pre id="detail"></pre>
+      <button id="deny">Deny</button> <button id="allow">Approve once</button>
+    </section>
+    <div id="notice" role="status"></div>
+    <section id="focusPanel" hidden>
+      <div class="bar"><strong id="focusTime"></strong><span id="focusLabel" dir="auto"></span>
+        <button id="pauseFocus">Pause</button><button id="finishFocus">Mark done</button><button id="stopFocus">Stop</button>
       </div>
+    </section>
+    <section data-page="Chat">
+      <h1>Conversation</h1>
       <section id="history" aria-label="Conversation"></section>
-      <section id="approval" hidden>
-        <h2>Approval requested</h2>
-        <pre id="detail"></pre>
-        <button id="deny">Deny</button> <button id="allow">Approve once</button>
-      </section>
       <form id="compose">
-        <label for="prompt">Message</label
-        ><textarea
-          id="prompt"
-          dir="auto"
-          rows="2"
-          required
-          placeholder="Ask Blue Dragon…"
-        ></textarea>
-        <footer>
-          <span id="status" role="status">Connecting…</span
-          ><button id="send" disabled>Send</button>
+        <div id="local" hidden>
+          <label for="localModel">Installed Ollama model · local device only</label>
+          <input id="localModel" placeholder="Installed model ID" spellcheck="false">
+          <label><input id="includeImages" type="checkbox"> Include selected screenshots from Compare</label>
+          <p id="usage"></p>
+        </div>
+        <label for="prompt">Message</label>
+        <textarea id="prompt" dir="auto" rows="3" required placeholder="Ask Blue Dragon…"></textarea>
+        <footer><span id="status" role="status">Connecting…</span>
+          <button id="send" disabled>Send</button>
         </footer>
       </form>
-      <p id="error" role="alert"></p>
-    </main>
-  </body>
+    </section>
+    <section data-page="Talk" hidden>
+      <div class="bar"><h1>Personal assistant</h1><button id="talkReset">Clear conversation</button></div>
+      <div id="callBox" data-phase="idle">
+        <div id="voiceGlow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <strong id="callStatus" role="status">Ready</strong>
+        <div class="bar">
+          <button id="speakNow" class="primary">Start talking</button>
+          <button id="interrupt" disabled>Interrupt</button>
+          <button id="endCall" disabled>End</button>
+        </div>
+        <label><input type="checkbox" id="continueCall"> Listen again after each answer</label>
+      </div>
+      <p id="voicePolicy" class="hint"></p>
+      <div class="bar">
+        <label>Language<select id="spokenLanguage"><option value="ar-SY">العربية · سوريا</option><option value="ar-SA">العربية · السعودية</option><option value="ar-EG">العربية · مصر</option><option value="en-US">English</option><option value="de-DE">Deutsch</option><option value="fr-FR">Français</option></select></label>
+        <label>Voice<select id="spokenVoice"><option value="">Device default</option></select></label>
+        <label>Speed<select id="speechSpeed"><option value="0.8">0.8×</option><option selected value="1">1×</option><option value="1.25">1.25×</option></select></label>
+      </div>
+      <label id="talkModelBox">Installed local model<input id="talkModel" placeholder="Ollama model ID" spellcheck="false"></label>
+      <div id="conversation" aria-label="Personal conversation" aria-live="polite"></div>
+      <form id="privateForm">
+        <textarea id="say" maxlength="30000" rows="3" dir="auto" placeholder="شو عندي اليوم؟ · Ask a question or draft a reply" aria-label="Assistant message" required></textarea>
+        <div class="bar"><button id="askPrivate" class="primary">Ask</button><button type="button" id="replayAudio">Read answer</button><button type="button" id="taskFromTalk">To tasks</button><button type="button" id="emailFromTalk">To email draft</button></div>
+      </form>
+      <p class="hint">Try “my day”, “افتح البريد” or “ذكرني بكرا ١٤:٣٠ اجتماع”. Calls never approve account actions. Recent turns are included until cleared.</p>
+      <div class="bar"><button id="briefNow">My day</button><button id="openInbox">Inbox</button><button id="notesMeeting">Meeting notes</button><button id="contentIdea">Content brief</button></div>
+      <details id="visionBox"><summary>Show a picture or screen · local model</summary>
+        <label>Camera or photo<input type="file" id="talkImage" accept="image/png,image/jpeg,image/webp" capture="environment"></label>
+        <div class="bar"><button id="snapCamera" hidden>Camera preview</button><button id="snapScreen">Capture one screen frame</button><button id="removeFrame">Remove</button></div>
+        <canvas id="frame" hidden></canvas>
+        <p class="hint">Drag to mark a region. Inspect the frame before sending it once with Ask. Requires a vision model. A screen capture stops after one frame.</p>
+      </details>
+      <details><summary>My personal memory</summary>
+        <p class="hint">Shared across your local projects, excluded from code conversations. Only selected text enters a draft. Do not store secrets.</p>
+        <textarea id="preferences" rows="5" dir="auto" disabled aria-label="Personal preferences"></textarea>
+        <div class="bar"><button id="saveProfile">Save</button><button id="pinProfile">Pin answer</button><button id="useProfile">Add to message</button><button id="forgetProfile">Erase</button></div>
+      </details>
+      <details><summary>My reusable prompts</summary>
+        <p class="hint">Choose a name and write instructions. Add {{input}} to insert your current draft. Templates are plain text saved with your personal memory. They cannot run commands.</p>
+        <label>Name<input id="promptName" maxlength="48" placeholder="Weekly report" dir="auto"></label>
+        <textarea id="promptText" rows="3" dir="auto" aria-label="Reusable prompt" placeholder="Write a weekly report from {{input}}. List decisions and next steps."></textarea>
+        <div class="bar"><button id="fromDraft">Copy my draft</button><button id="saveTemplate">Add to memory and save</button></div>
+        <div id="templates" class="bar"></div>
+      </details>
+      <details><summary>Search personal documents</summary>
+        <p class="hint">Choose local TXT, Markdown, CSV or a prepared document index. Search happens in this tab. Tap an excerpt to put it into your draft.</p>
+        <input type="file" multiple id="docFiles" accept=".txt,.md,.csv,.bdnotes" aria-label="Local documents">
+        <input type="search" id="docQuery" placeholder="Search words in English or Arabic" aria-label="Find text">
+        <div id="semanticBox">
+          <label>Local embedding model<input id="embeddingModel" placeholder="Installed Ollama embedding model"></label>
+          <button id="meaning">Match by meaning</button>
+          <p class="hint">Send only this query and up to 32 loaded excerpts to your local embedding model. Smaller batches work best on a phone.</p>
+        </div>
+        <button id="forgetDocs">Clear documents</button><div id="passages"></div>
+      </details>
+      <details><summary>Morning brief and reminders</summary>
+        <p class="hint">Local checks run while Studio stays open. No unattended requests to linked services. Export a calendar in Today for reminders outside Studio.</p>
+        <label>Daily at<input id="briefTime" type="time" value="08:00"></label>
+        <label><input id="briefOn" type="checkbox"> Prepare a daily brief and flag upcoming appointments</label>
+        <button id="alertsOn">Allow desktop alerts</button><div id="dailyItems"></div>
+      </details>
+    </section>
+    <section data-page="Apps" hidden>
+      <div class="bar"><h1>Connected apps</h1><button id="reloadApps">Refresh</button></div>
+      <p class="hint" id="appPolicy"></p>
+      <div id="appGrid"></div>
+      <section id="appView" hidden>
+        <div class="bar"><h2 id="appName"></h2><button id="unlink">Disconnect</button></div>
+        <div id="accountInfo" role="status"></div>
+        <div class="bar" id="appActions"></div>
+        <form id="appForm" hidden>
+          <h2 id="operation"></h2><div id="appFields"></div>
+          <button id="reviewApp">Review request</button>
+        </form>
+        <div id="operationReview" hidden>
+          <h2>Confirm this request</h2>
+          <pre id="actionDetails"></pre>
+          <div class="bar"><button id="cancelAction">Cancel</button><button class="primary" id="approveAction">Confirm once</button></div>
+        </div>
+        <div id="appResponse" hidden>
+          <h2>Result</h2>
+          <p class="hint">Review this untrusted content. Only selected text goes to Talk when you add it and press Ask.</p>
+          <textarea id="appOutput" rows="10" dir="auto" aria-label="Editable result excerpt"></textarea>
+          <div class="bar"><button id="toTalk">Draft summary</button><button id="toReply">Draft a reply</button><button id="clearOutput">Clear result</button></div>
+        </div>
+      </section>
+      <details><summary>Recent connector actions</summary><div id="recentApps"></div></details>
+    </section>
+    <section data-page="Files" hidden>
+      <div class="bar"><h1>Files</h1><button id="refreshFiles">Refresh</button></div>
+      <div class="layout">
+        <div><input id="search" placeholder="Filter by path" aria-label="Filter files"><div class="stack" id="files"></div></div>
+        <div>
+          <div id="filename">Choose an existing UTF-8 file</div>
+          <textarea rows="15" spellcheck="false" aria-label="File contents" id="editor" disabled></textarea>
+          <div class="bar"><button id="save" class="primary">Review edit</button><button id="checkSyntax">Check draft</button><button id="stageFile">Add to Changes</button><button id="checkpoint">Checkpoint</button><button id="undo">Undo edit</button></div>
+          <div id="syntaxInfo" role="status"></div>
+          <p class="hint">A checkpoint is saved before each direct edit to an existing file. Up to 64 versions per workspace.</p>
+          <details><summary>HTML preview · no scripts or network</summary><iframe title="Isolated document preview" sandbox="" id="preview"></iframe></details>
+          <h2>File history</h2>
+          <div class="bar"><select aria-label="Compare to" id="compareTo"></select><button id="patch">Export patch</button></div>
+          <div class="stack" id="versions"></div>
+          <pre id="patchBody"></pre>
+        </div>
+      </div>
+    </section>
+    <section data-page="Changes" hidden>
+      <div class="bar"><h1>Change set</h1><button id="refreshSets">History</button></div>
+      <p class="hint">Group up to 4 small files for one review. Each version can use 4 KiB, with 16 KiB combined. Apply and rollback each require approval.</p>
+      <fieldset id="setPanel">
+        <legend id="setCount">No files selected</legend>
+        <div class="bar"><button id="pickFile">Choose from Files</button><button id="clearSet">Clear selection</button></div>
+        <details><summary>New text file</summary>
+          <label>Project path<input id="newPath" placeholder="docs/intro.md" maxlength="512"></label>
+          <button id="createStage">Add blank draft</button>
+        </details>
+        <div id="staged"></div>
+        <details><summary>Replace literal text across selected files</summary>
+          <div class="pair"><label>Find<input id="findWord" maxlength="4096"></label><label>Replace with<input id="replaceWord" maxlength="4096"></label></div>
+          <div class="bar"><button id="replaceAll">Replace in drafts</button><button id="undoDrafts">Revert last batch</button></div>
+        </details>
+        <details id="localProposal"><summary>Ask your local coding model</summary>
+          <p class="hint">The request includes the selected source text. Review it in Chat, then send. Return here to load the reply into the drafts.</p>
+          <label>Goal<textarea id="goal" rows="3" dir="auto" placeholder="Extract a function and update its callers"></textarea></label>
+          <div class="bar"><button id="draftChanges">Prepare request</button><button id="useProposal">Load last reply</button></div>
+          <h3>Compare local solutions</h3>
+          <label>One to three installed Ollama models<input id="modelList" placeholder="model-a, model-b, model-c" spellcheck="false"></label>
+          <label><input type="checkbox" id="fixCandidate"> Give each model one retry for syntax errors</label>
+          <p class="hint">Runs sequentially. Checks changed files against disk and available parsers. You choose whether to load a result. No project tests run here.</p>
+          <div class="bar"><button id="compareModels">Compare proposals</button><button id="cancelCompare" disabled>Stop comparison</button></div>
+          <pre id="modelStats"></pre><div id="candidates"></div>
+        </details>
+        <div class="bar"><button id="previewSet">Compare with disk</button><button id="applySet" class="primary" disabled>Review and apply</button></div>
+        <div id="groupChecks" role="status"></div>
+        <pre id="groupDiff"></pre>
+      </fieldset>
+      <h2>Change history</h2>
+      <p class="hint">A group rollback checks each saved version first. It can remove new files created by that group. Interrupted operations may require manual review.</p>
+      <div id="sets"></div>
+    </section>
+    <section data-page="Today" hidden>
+      <div class="bar"><h1>Plan my day</h1><button id="reloadBoard">Refresh</button></div>
+      <p class="hint">Private to this workspace. Times follow this device. Flexible tasks fit around appointments and prerequisites.</p>
+      <div class="bar"><label>Day<input type="date" id="day"></label><label>Start<input type="time" id="from" value="09:00"></label><label>Finish<input type="time" id="until" value="18:00"></label></div>
+      <div id="dayStats"></div><div id="schedule"></div><div id="conflicts"></div>
+      <div class="bar"><button id="calendar">Calendar .ics</button><button id="brief">Daily brief .md</button><button id="discuss">Add plan to chat</button></div>
+      <fieldset id="taskPanel">
+        <legend id="formTitle">New tasks</legend>
+        <label>One task per line<textarea id="quick" rows="3" dir="auto" placeholder="بكرا ١٤:٣٠ اجتماع ٣٠د !١&#10;Review release notes 25m"></textarea></label>
+        <p class="hint">Try today, tomorrow, بكرا, a date, 14:30, 25m or !1. Omit the time for a flexible task. Inline values override the defaults.</p>
+        <div class="bar"><label>Task date<input type="date" id="taskDate"></label><label>Fixed time<input type="time" id="fixed"></label><label>Minutes<input id="duration" type="number" min="5" max="480" value="25"></label></div>
+        <div class="bar"><label>Priority<select id="priority"><option value="1">1 · High</option><option value="2" selected>2 · Normal</option><option value="3">3 · Low</option></select></label>
+          <label>Start after<select id="afterTask"></select></label></div>
+        <div class="bar"><button id="saveTasks" class="primary">Save tasks</button><button id="cancelTask">Reset</button><button id="fromPlan">Import open plan steps</button><button id="fromReply">Extract checkboxes</button></div>
+      </fieldset>
+      <details id="backlog"><summary id="taskCount">All tasks</summary><div id="allTasks"></div></details>
+    </section>
+    <section data-page="Memory" hidden>
+      <h1>Project memory</h1>
+      <p class="hint">Private workspace notes. Only text you place in a prompt is shared with the selected model.</p>
+      <textarea id="notes" disabled rows="12" dir="auto" placeholder="Decisions, preferences, failed approaches and next steps…" aria-label="Workspace notes"></textarea>
+      <div class="bar"><button class="primary" id="remember">Save notes</button><button id="addNotes">Add to draft</button><button id="pin">Pin last answer</button></div>
+      <h2>Local Markdown skills</h2><p class="hint">Review a guide before installation. Use adds it to your draft for review. No scripts or extra permissions.</p><div id="guides"></div>
+    </section>
+    <section data-page="Graph" hidden>
+      <div class="bar"><h1>Code graph</h1><button id="reindex">Rebuild</button></div>
+      <p id="scope" class="hint"></p>
+      <select id="focusFile" aria-label="Choose a module"></select>
+      <div id="diagram"></div>
+      <p class="hint">INFERRED · Links match a call to a unique declaration by name. Imports are shown as written. These links do not prove runtime behavior or data flow.</p>
+      <div id="symbols"></div>
+    </section>
+    <section data-page="Compare" hidden>
+      <h1>Compare screenshots</h1>
+      <p class="hint">Select one or two local images. Comparison runs on this device. For interpretation, use an installed vision model in offline mode.</p>
+      <div class="pair">
+        <label>Before<input type="file" id="before" accept="image/png,image/jpeg,image/webp"><canvas id="first" hidden></canvas></label>
+        <label>After<input type="file" id="after" accept="image/png,image/jpeg,image/webp"><canvas id="second" hidden></canvas></label>
+      </div>
+      <label>Channel tolerance <input id="threshold" type="range" min="0" max="100" value="20"></label>
+      <div class="bar"><button id="describe">Review with local model</button><button id="clearImages">Clear images</button></div>
+      <p id="score"></p><canvas id="overlay" hidden></canvas>
+    </section>
+    <section data-page="Review" hidden>
+      <div class="bar"><h1>Task evidence</h1><button id="check">Recheck</button></div>
+      <p class="hint">Verification covers declared checks against the bounded workspace snapshot. It does not certify the entire answer.</p>
+      <div id="proof"></div>
+      <h2>Usage</h2><div id="resources"></div>
+      <div class="bar">
+        <label>Input $ / 1M tokens<input id="inPrice" type="number" min="0" step="any" placeholder="Optional"></label>
+        <label>Output $ / 1M tokens<input id="outPrice" type="number" min="0" step="any" placeholder="Optional"></label>
+      </div>
+      <p id="cost"></p>
+      <h2>Export</h2>
+      <p class="hint">Review the text before sharing. Automatic masking can miss personal details.</p>
+      <div class="bar"><button id="report">Build report</button><button id="changelog">Change log</button><button id="mask">Mask common identifiers</button></div>
+      <textarea id="out" dir="auto" rows="10" aria-label="Report preview"></textarea>
+      <div id="exports" class="bar"></div>
+    </section>
+    <section data-page="Transfer" hidden>
+      <h1>Continue on another device</h1>
+      <p class="hint">AES-256-GCM · Includes notes, draft, displayed messages and plan. No workspace files, hidden tool logs or approval grants. Keep the passphrase separately.</p>
+      <label for="pass">Passphrase · at least 12 characters</label><input id="pass" type="password" autocomplete="new-password">
+      <div class="bar"><button id="seal" class="primary">Export encrypted bundle</button></div>
+      <label>Open an existing bundle<input type="file" id="bundle" accept=".bdst"></label>
+      <button id="decrypt">Decrypt locally</button><pre id="handoff" dir="auto"></pre>
+      <div id="importActions" class="bar"></div>
+    </section>
+    <div id="print"></div>
+  </main>
+</body>
 </html>

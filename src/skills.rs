@@ -6,6 +6,39 @@ use std::path::{Path, PathBuf};
 
 const MAX_SKILL_BYTES: u64 = 16 * 1024;
 
+/// Only bundled, inspectable Markdown can be installed from the Studio catalog.
+pub(crate) const CATALOG: &[(&str, &str)] = &[
+    ("python-review", include_str!("../skills/python-review.md")),
+    (
+        "frontend-design",
+        include_str!("../skills/frontend-design.md"),
+    ),
+    ("documentation", include_str!("../skills/documentation.md")),
+    ("video-scripts", include_str!("../skills/video-scripts.md")),
+    (
+        "arabic-writing",
+        include_str!("../skills/arabic-writing.md"),
+    ),
+];
+
+pub(crate) fn install(sessions: &Path, name: &str) -> Result<Value> {
+    let (_, text) = CATALOG
+        .iter()
+        .find(|(n, _)| *n == name)
+        .context("Unknown skill")?;
+    let dir = directory(sessions)?;
+    fs::create_dir_all(&dir)?;
+    anyhow::ensure!(
+        !dir.symlink_metadata()?.is_symlink(),
+        "Invalid skill directory"
+    );
+    let mut tmp = tempfile::NamedTempFile::new_in(&dir)?;
+    std::io::Write::write_all(&mut tmp, text.as_bytes())?;
+    tmp.persist_noclobber(dir.join(format!("{name}.md")))
+        .context("Skill already exists or could not be installed")?;
+    Ok(json!({"installed":name,"active":false}))
+}
+
 fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 64

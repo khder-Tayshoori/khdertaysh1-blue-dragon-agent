@@ -1,0 +1,15 @@
+/.gradle/
+/build/
+/local.properties
+/app/build/
+/app/src/main/jniLibs/
+/candidates/
+/signed/
+*.jks
+*.keystore
+*.p12
+*.pem
+*.aab
+*.apk
+*.idsig
+__pycache__/

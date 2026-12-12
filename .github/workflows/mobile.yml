@@ -1,0 +1,74 @@
+name: Blue Dragon Mobile
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'src/**'
+      - 'companion/**'
+      - 'Cargo.*'
+      - '.github/workflows/mobile.yml'
+permissions:
+  contents: read
+jobs:
+  mobile:
+    name: Standalone APK and Android App Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target/mobile-native"
+      - name: Cache native libraries by source, compiler and NDK
+        id: native-toolchain
+        run: |
+          echo "rust=$(rustc -V | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "ndk=$(basename "$ANDROID_NDK_HOME")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: native-libs
+        with:
+          path: mobile/app/src/main/jniLibs
+          key: mobile-${{ steps.native-toolchain.outputs.rust }}-${{ steps.native-toolchain.outputs.ndk }}-${{ hashFiles('mobile/bridge.c', 'mobile/native.sh', 'src/**', 'skills/**', 'Cargo.*', 'build.rs', 'VERSION') }}
+      - name: Compile embedded Rust and JNI for phone and emulator
+        if: steps.native-libs.outputs.cache-hit != 'true'
+        run: bash mobile/native.sh arm64-v8a x86_64
+      - uses: actions/setup-java@v4
+        if: hashFiles('mobile/app/build.gradle') != ''
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: hashFiles('mobile/app/build.gradle') != ''
+        with:
+          gradle-version: '8.13'
+      - name: Assemble private test and unsigned store candidates
+        if: hashFiles('mobile/app/build.gradle') != ''
+        run: |
+          node --test mobile/feedback/test.mjs
+          gradle --no-daemon -p mobile :app:assembleDebug :app:assembleCatalog :app:assembleRelease :app:bundleRelease
+          bash mobile/verify.sh
+          bash mobile/test-signing.sh
+      - name: Allow the Android emulator to use KVM
+        if: hashFiles('mobile/smoke.py') != ''
+        run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: hashFiles('mobile/smoke.py') != ''
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            python3 mobile/smoke.py
+            python3 mobile/smoke.py --catalog
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('mobile/app/build.gradle') != ''
+        with:
+          name: Blue-Dragon-Mobile-test-and-unsigned
+          path: mobile/candidates/
+          if-no-files-found: error
+          retention-days: 14

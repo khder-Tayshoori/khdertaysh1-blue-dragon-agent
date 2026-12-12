@@ -49,12 +49,24 @@ fn handle(stream: &mut TcpStream, host: &str, token: &str, client: &Client) -> R
     }
     let (mime, body) = match (req.method, req.path) {
         (Some("GET"), Some("/")) => ("text/html; charset=utf-8", include_str!("index.html")),
+        (Some("GET"), Some("/talk.js")) => ("application/javascript", include_str!("talk.js")),
+        (Some("GET"), Some("/apps.js")) => ("application/javascript", include_str!("apps.js")),
+        (Some("GET"), Some("/desk.js")) => ("application/javascript", include_str!("desk.js")),
+        (Some("GET"), Some("/core.js")) => ("application/javascript", include_str!("core.js")),
+        (Some("GET"), Some("/studio.js")) => ("application/javascript", include_str!("studio.js")),
         (Some("GET"), Some("/app.js")) => ("application/javascript", include_str!("app.js")),
         (Some("GET"), Some("/app.css")) => ("text/css", include_str!("app.css")),
         (Some("POST"), Some("/api")) => {
             if header("Origin") != Some(&format!("http://{host}"))
                 || header("Authorization") != Some(&format!("Bearer {token}"))
             {
+                // Closing with unread bytes can reset the connection on macOS before
+                // the client receives the denial. Discard only a small bounded body.
+                let size = header("Content-Length")
+                    .and_then(|n| n.parse::<u64>().ok())
+                    .unwrap_or(0)
+                    .min(8192);
+                let _ = std::io::copy(&mut reader.take(size), &mut std::io::sink());
                 return reply(
                     stream,
                     "403 Forbidden",
@@ -71,9 +83,15 @@ fn handle(stream: &mut TcpStream, host: &str, token: &str, client: &Client) -> R
             let len = header("Content-Length")
                 .context("Missing length")?
                 .parse::<usize>()?;
-            ensure!(len <= 65536, "Request too large");
+            let limit = if client.view.lock().unwrap().studio {
+                1_500_000
+            } else {
+                65_536
+            };
+            ensure!(len <= limit, "Request too large");
             let mut bytes = vec![0; len];
             reader.read_exact(&mut bytes)?;
+            stream.set_write_timeout(Some(Duration::from_secs(30)))?;
             let result = serde_json::from_slice::<Request>(&bytes)
                 .map_err(anyhow::Error::from)
                 .and_then(|req| client.api(req));

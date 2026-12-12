@@ -72,6 +72,10 @@ impl Settings {
 
 /// Application data is separate from the inspected project.
 pub fn app_home() -> Result<PathBuf> {
+    #[cfg(all(target_os = "android", feature = "mobile-runtime"))]
+    if let Some(path) = crate::gui::android::home() {
+        return Ok(path);
+    }
     if let Ok(custom) = std::env::var("BLUE_DRAGON_HOME") {
         Ok(PathBuf::from(custom))
     } else {

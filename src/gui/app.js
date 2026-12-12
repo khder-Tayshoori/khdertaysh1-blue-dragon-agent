@@ -5,6 +5,7 @@ if (location.hash.length > 1) {
   history.replaceState(null, "", "/");
 }
 async function api(action, fields = {}) {
+  if (window.DragonMobile) return window.DragonMobile.request(action,fields);
   const response = await fetch("/api", {
     method: "POST",
     headers: {
@@ -34,8 +35,9 @@ function listen(id, event, fn) {
     }
   });
 }
-let approvalId, lastRows, workspace, session, revision;
+let current, approvalId, lastRows, workspace, session, revision;
 function render(state) {
+  current = state;
   revision = state.revision;
   session = state.session;
   el("model").textContent = state.model;
@@ -53,7 +55,7 @@ function render(state) {
   const rows = state.draft
     ? [...state.rows, ["Dragon", state.draft]]
     : state.rows;
-  const fingerprint = JSON.stringify(rows);
+  const fingerprint = JSON.stringify([state.session,rows]);
   if (lastRows !== fingerprint) {
     const box = el("history"),
       bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -100,10 +102,11 @@ function render(state) {
   }
   approvalId = state.approval?.id;
   el("approval").hidden = !state.approval;
-  el("allow").textContent = state.approval?.page_reads ? "Allow for this task" : "Approve once";
+  el("allow").textContent = state.approval?.task ? "Approve task" : state.approval?.page_reads ? "Allow for this task" : "Approve once";
   el("detail").textContent = state.approval
     ? state.approval.action + "\n" + state.approval.detail
     : "";
+  window.onStudio?.(state);
 }
 async function poll() {
   try {
@@ -120,8 +123,16 @@ listen("compose", "submit", async () => {
   const text = el("prompt").value;
   el("send").disabled = true;
   try {
-    await api("send", { text, session });
-    el("prompt").value = "";
+    if (current.offline) {
+      const model = el("localModel").value.trim();
+      if (!model) throw Error("Enter the name of an installed Ollama model");
+      const pictures = el("includeImages").checked ? selectedPictures() : [];
+      await api("local", {session, model, prompt:text, pictures});
+      el("includeImages").checked = false;
+    } else {
+      await api("send", { text, session });
+    }
+    if (el("prompt").value === text) el("prompt").value = "";
   } finally {
     revision = undefined;
   }
@@ -136,6 +147,7 @@ function toggle(open) {
   el("sessions").setAttribute("aria-expanded", String(open));
 }
 async function openSession(workspace, session) {
+  if (current?.studio && !discard()) return;
   await api("open", { workspace, session });
   toggle(false);
 }
@@ -156,4 +168,4 @@ listen("sessions", "click", async () => {
     }),
   );
 });
-poll();
+window.addEventListener("DOMContentLoaded", poll);

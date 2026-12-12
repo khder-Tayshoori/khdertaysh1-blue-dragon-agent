@@ -23,7 +23,31 @@ pub struct Item {
     pub end_line: usize,
     pub scope: String,
 }
+#[derive(Default)]
+struct TermLines {
+    count: usize,
+    first: Vec<(u32, u32)>,
+}
+type Postings = BTreeMap<String, TermLines>;
+
+fn postings(body: &str) -> Postings {
+    let mut index = Postings::new();
+    let mut offset = 0;
+    for (line_no, line) in body.split_inclusive('\n').enumerate() {
+        for term in tokens(line.trim_end_matches(['\r', '\n'])) {
+            let posting = index.entry(term).or_default();
+            posting.count += 1;
+            if posting.first.len() < 5 {
+                posting.first.push((line_no as u32 + 1, offset as u32));
+            }
+        }
+        offset += line.len();
+    }
+    index
+}
+
 struct File {
+    lines: std::sync::OnceLock<Postings>,
     bindings: std::sync::OnceLock<Option<bindings::Module>>,
     trace_depth_ok: bool,
     hash: String,
@@ -123,7 +147,15 @@ fn grammar(path: &str) -> Option<(&'static str, Language)> {
         _ => None,
     }
 }
-fn parse(path: &str, body: &str) -> Result<(String, Vec<Item>, bool, bool, bool)> {
+pub(crate) fn parse(path: &str, body: &str) -> Result<(String, Vec<Item>, bool, bool, bool)> {
+    parse_with_issues(path, body, &mut Vec::new())
+}
+
+fn parse_with_issues(
+    path: &str,
+    body: &str,
+    issues: &mut Vec<Value>,
+) -> Result<(String, Vec<Item>, bool, bool, bool)> {
     let Some((language, grammar)) = grammar(path) else {
         return Ok(("text".into(), Vec::new(), false, false, false));
     };
@@ -150,6 +182,10 @@ fn parse(path: &str, body: &str) -> Result<(String, Vec<Item>, bool, bool, bool)
             break;
         }
         let kind = node.kind();
+        if issues.len() < 8 && (node.is_error() || node.is_missing()) {
+            let pos = node.start_position();
+            issues.push(json!({"line":pos.row + 1,"byte_column":pos.column + 1,"kind":kind}));
+        }
         let mut next_scope = scope.clone();
         let declaration = matches!(
             kind,
@@ -263,6 +299,51 @@ fn parse(path: &str, body: &str) -> Result<(String, Vec<Item>, bool, bool, bool)
         depth_ok,
     ))
 }
+
+/// Compare in-memory drafts without evaluating code or loading a project toolchain.
+pub(crate) fn draft_review(path: &str, before: Option<&str>, after: &str) -> Result<Value> {
+    if path.to_ascii_lowercase().ends_with(".json") {
+        let prior = before.is_some_and(|s| serde_json::from_str::<Value>(s).is_err());
+        let errors: Vec<_> = serde_json::from_str::<Value>(after)
+            .err()
+            .map(|e| json!({"line":e.line(),"byte_column":e.column(),"kind":e.to_string()}))
+            .into_iter()
+            .collect();
+        return Ok(
+            json!({"path":path,"language":"JSON","errors":errors,"had_errors":prior,
+            "has_errors":!errors.is_empty()}),
+        );
+    }
+    let mut errors = Vec::new();
+    let (language, items, bad, partial, depth) = parse_with_issues(path, after, &mut errors)?;
+    if language == "text" {
+        return Ok(json!({"path":path,"language":language,"unsupported":true}));
+    }
+    let (_, old, prior, clipped, old_depth) = parse(path, before.unwrap_or_default())?;
+    let declarations = |items: Vec<Item>| {
+        items
+            .into_iter()
+            .filter(|i| !matches!(i.kind.as_str(), "call" | "import" | "identifier"))
+            .map(|i| {
+                if i.scope.is_empty() {
+                    i.name
+                } else {
+                    format!("{}::{}", i.scope, i.name)
+                }
+            })
+            .collect::<BTreeSet<_>>()
+    };
+    let left = declarations(old);
+    let right = declarations(items);
+    let added: Vec<_> = right.difference(&left).take(24).collect();
+    let removed: Vec<_> = left.difference(&right).take(24).collect();
+    let limited = partial || clipped || !depth || !old_depth || bad || prior;
+    Ok(
+        json!({"path":path,"language":language,"errors":errors,"had_errors":prior,
+        "has_errors":bad,"limited":limited,"added":added,"removed":removed}),
+    )
+}
+
 /// Single-file structural view for both parent and path-scoped delegates.
 /// Reuses the existing bounded parser without scanning/indexing the workspace.
 pub fn outline(
@@ -395,6 +476,16 @@ impl Index {
             self.root = root.clone();
         }
         let started = Instant::now();
+        let scale = std::env::var("BLUE_DRAGON_INDEX_SCALE")
+            .ok()
+            .map(|value| value.parse::<usize>())
+            .transpose()
+            .context("Invalid BLUE_DRAGON_INDEX_SCALE")?
+            .unwrap_or(1);
+        anyhow::ensure!(
+            (1..=4).contains(&scale),
+            "BLUE_DRAGON_INDEX_SCALE must be 1..4"
+        );
         let mut current = BTreeSet::new();
         let mut bytes_read = 0;
         let mut entries = 0;
@@ -417,9 +508,9 @@ impl Index {
         });
         for entry in walker.build() {
             entries += 1;
-            if entries > 4000
-                || current.len() >= MAX_FILES
-                || started.elapsed() > Duration::from_secs(3)
+            if entries > 4000 * scale
+                || current.len() >= MAX_FILES * scale
+                || started.elapsed() > Duration::from_secs(3 * scale as u64)
             {
                 limited = true;
                 break;
@@ -453,7 +544,7 @@ impl Index {
             }
             let file = fs::File::open(&canonical)?;
             let size = file.metadata()?.len() as usize;
-            if size > MAX_FILE || bytes_read + size > MAX_BYTES {
+            if size > MAX_FILE || bytes_read + size > MAX_BYTES * scale {
                 skipped += 1;
                 limited = true;
                 continue;
@@ -483,6 +574,7 @@ impl Index {
             self.files.insert(
                 path,
                 File {
+                    lines: Default::default(),
                     trace_depth_ok,
                     bindings: Default::default(),
                     hash: digest,
@@ -504,9 +596,29 @@ impl Index {
         }
         self.fingerprint = format!("{:x}", snapshot.finalize());
         self.complete = !limited;
-        self.coverage = json!({"indexed_files":self.files.len(),"bytes_read":bytes_read,"parses_rebuilt":parsed,"parses_reused":reused,"large_files_skipped":skipped,"limited":limited,"structure_limited_files":self.files.values().filter(|f|f.structure_limited).count(),"max_files":MAX_FILES,"max_file_bytes":MAX_FILE,"max_total_bytes":MAX_BYTES,"depth_limit":12,"snapshot_scope":"eligible text/source files; gitignore, secret/binary exclusions and resource limits apply"});
+        self.coverage = json!({"indexed_files":self.files.len(),"bytes_read":bytes_read,"parses_rebuilt":parsed,"parses_reused":reused,"large_files_skipped":skipped,"limited":limited,"structure_limited_files":self.files.values().filter(|f|f.structure_limited).count(),"max_files":MAX_FILES*scale,"max_file_bytes":MAX_FILE,"max_total_bytes":MAX_BYTES*scale,"depth_limit":12,"snapshot_scope":"eligible text/source files; gitignore, secret/binary exclusions and resource limits apply"});
         Ok(self.coverage.clone())
     }
+    pub(crate) fn diagram(&self) -> Value {
+        let files = self.files.iter().filter(|(_, f)| !f.items.is_empty());
+        let mut budget = 3000usize;
+        let mut limited = !self.complete;
+        let mut nodes = Vec::new();
+        for (path, file) in files {
+            if budget == 0 || nodes.len() >= 250 {
+                limited = true;
+                break;
+            }
+            let mut items = file.items.iter().filter(|i| i.kind != "identifier");
+            let shown: Vec<_> = items.by_ref().take(budget.min(120)).collect();
+            budget -= shown.len();
+            let partial = items.next().is_some() || file.parse_errors || file.structure_limited;
+            limited |= partial;
+            nodes.push(json!({"path":path,"items":shown,"partial":partial}));
+        }
+        json!({"files":nodes,"limited":limited,"coverage":self.coverage})
+    }
+
     pub fn search(&mut self, root: &Path, args: &Value) -> Result<Value> {
         let query = args["query"].as_str().context("query required")?;
         if query.trim().is_empty() || query.len() > 1000 {
@@ -567,17 +679,23 @@ impl Index {
             if kind != "code" && item_hits.is_empty() {
                 continue;
             }
-            let mut snippets = Vec::new();
+            let index = file.lines.get_or_init(|| postings(&file.body));
+            let mut first = BTreeSet::new();
             let mut line_score = 0;
-            for (line_no, line) in file.body.lines().enumerate() {
-                let overlap = tokens(line).intersection(&terms).count();
-                if overlap > 0 {
-                    line_score += overlap;
-                    if snippets.len() < 5 {
-                        snippets.push(json!({"line":line_no+1,"text":line.chars().take(240).collect::<String>()}));
-                    }
+            for term in &terms {
+                if let Some(locations) = index.get(term) {
+                    line_score += locations.count;
+                    first.extend(locations.first.iter().copied());
                 }
             }
+            let snippets = first
+                .into_iter()
+                .take(5)
+                .map(|(line, offset)| {
+                    let text = file.body[offset as usize..].lines().next().unwrap_or("");
+                    json!({"line":line,"text":text.chars().take(240).collect::<String>()})
+                })
+                .collect::<Vec<_>>();
             let score = name_words.intersection(&terms).count() * 8
                 + item_hits.len() * 4
                 + line_score.min(20);

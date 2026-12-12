@@ -112,34 +112,69 @@ jobs:
           binary=target/release/blue-dragon
           if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           python scripts/benchmark_runtime.py --candidate "$binary" --repeats 1 --output runtime-benchmark.json
+      - name: Check version and provider accounting
+        shell: bash
+        run: |
+          binary=target/release/blue-dragon
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           python scripts/test_public_version.py --binary "$binary" --check-build-script
           python scripts/test_provider_traffic.py
           python scripts/test_verify_live_provider_capacity.py
           python scripts/test_provider_budget_storage.py "$binary"
+      - name: Measure fixture reads and editing workflows
+        shell: bash
+        run: |
+          binary=target/release/blue-dragon
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           python scripts/test_benchmark_alpha_reads.py
           python scripts/benchmark_alpha_reads.py --blue "$binary" --output common-read-blue.json
           python scripts/test_benchmark_alpha_workflows.py
           python scripts/benchmark_alpha_workflows.py --blue "$binary" --output edit-workflow-blue.json
+      - name: Check review and continuity fixtures
+        shell: bash
+        run: |
+          binary=target/release/blue-dragon
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           python scripts/smoke_review_engines.py "$binary"
           python scripts/smoke_continuity.py "$binary"
           python scripts/smoke_discovery_cycle.py "$binary"
           python scripts/smoke_inspect_exit.py "$binary"
           python scripts/smoke_fresh_source.py "$binary"
+      - name: Check argument and response recovery
+        shell: bash
+        run: |
+          binary=target/release/blue-dragon
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           python scripts/smoke_command_arguments.py "$binary"
           python scripts/smoke_diagnostic_recovery.py "$binary"
           python scripts/test_schema_fixture_support.py
           python scripts/smoke_schema_recovery.py "$binary"
           python scripts/smoke_discovered_fetch.py "$binary"
+      - name: Check session recovery and context limits
+        shell: bash
+        run: |
+          binary=target/release/blue-dragon
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           python scripts/smoke_quota_resume.py "$binary"
           python scripts/smoke_canonical_file_policy.py "$binary"
           python scripts/smoke_resume_reference_migration.py "$binary"
           python scripts/smoke_long_user_projection.py "$binary"
           python scripts/smoke_long_user_projection.py "$binary" --structured
+      - name: Check corrections and coverage
+        shell: bash
+        run: |
+          binary=target/release/blue-dragon
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           python scripts/smoke_native_correction_contracts.py "$binary"
           python scripts/smoke_read_argument_correction.py "$binary"
           python scripts/smoke_coverage.py "$binary"
           python scripts/smoke_source_refresh.py "$binary"
           python scripts/smoke_test_coverage.py "$binary"
+      - name: Check delegation and memory fixtures
+        shell: bash
+        run: |
+          binary=target/release/blue-dragon
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
           python scripts/smoke_delegates.py "$binary"
           python scripts/smoke_delegate_consistency.py "$binary"
           python scripts/smoke_integrated_research.py "$binary"
@@ -250,6 +285,8 @@ jobs:
           export AR_x86_64_linux_android="$bin/llvm-ar"
           cargo build --locked --release --target x86_64-linux-android
           sudo chmod a+rw /dev/kvm
+      - name: Compile and verify the local Companion debug APK
+        run: bash companion/build.sh
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -259,6 +296,8 @@ jobs:
             adb shell chmod 755 /data/local/tmp/blue-dragon
             adb shell /data/local/tmp/blue-dragon --version | tr -d '\r' | grep -Fx "blue-dragon $(cat VERSION)"
             adb shell /data/local/tmp/blue-dragon --help
+            adb install target/companion/blue-dragon-companion-debug.apk
+            adb shell am start -W -n dev.bluedragon.companion/.Companion | grep 'Status: ok'
   installer:
     name: Installer safety and upgrade checks
     runs-on: ubuntu-latest
@@ -297,6 +336,8 @@ jobs:
         with:
           python-version: "3.x"
       - run: cargo build --locked --release
+      - run: node --test scripts/test_studio.cjs
+      - run: python scripts/test_studio_ui.py /usr/bin/google-chrome
       - run: node scripts/test_browser_forms.mjs
       - run: node scripts/test_browser_policy.mjs
       - run: node scripts/test_browser_transport.mjs

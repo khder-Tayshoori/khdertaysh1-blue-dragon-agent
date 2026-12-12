@@ -28,7 +28,9 @@ pub enum ApprovalMode {
 pub(crate) const TASK_APPROVAL: &str = "Approve this task";
 
 pub struct ToolBox {
+    pub(crate) edits_only_grant: bool,
     task_approved: bool,
+    pub(crate) journal: Option<PathBuf>,
     root: PathBuf,
     pub scope: crate::scope::Policy,
     approval: ApprovalMode,
@@ -46,7 +48,9 @@ impl ToolBox {
         let root = root.canonicalize().unwrap_or(root);
         Self {
             root,
+            edits_only_grant: false,
             task_approved: false,
+            journal: None,
             user_declined: std::sync::atomic::AtomicBool::new(false),
             scope: crate::scope::Policy::default(),
             approval,
@@ -116,6 +120,10 @@ impl ToolBox {
         self.jobs
             .start(&self.root, program, args, seconds, self.cancelled.clone())
     }
+    pub(crate) fn writable(&self) -> bool {
+        !matches!(self.approval, ApprovalMode::ReadOnly) && !self.is_cancelled()
+    }
+
     pub fn allows_url_inspection(&self) -> bool {
         !matches!(self.approval, ApprovalMode::ReadOnly)
             && !self.cancelled.load(std::sync::atomic::Ordering::Relaxed)
@@ -250,9 +258,16 @@ impl ToolBox {
             anyhow::bail!("File exceeds 128 KiB limit. Use read_file_window on the same path starting at byte_offset 0 with byte_count 16384, then follow next_byte_offset.");
         }
         let value = fs::read_to_string(&path).context("File is not UTF-8 text")?;
+        let relative = path.strip_prefix(&self.root)?.to_string_lossy();
+        #[cfg(windows)]
+        let relative = relative.replace('\\', "/");
         Ok(
-            json!({"path": path.strip_prefix(&self.root)?.display().to_string(), "content": value, "sha256": format!("{:x}", Sha256::digest(value.as_bytes()))}),
+            json!({"path": relative, "content": value, "sha256": format!("{:x}", Sha256::digest(value.as_bytes()))}),
         )
+    }
+
+    pub(crate) fn new_file_path(&self, path: &str) -> Result<PathBuf> {
+        self.resolve(path, true)
     }
 
     pub(crate) fn local_file_path(&self, path: &str) -> Result<PathBuf> {
@@ -462,7 +477,15 @@ impl ToolBox {
         if matches!(self.approval, ApprovalMode::ReadOnly) {
             return Ok(true);
         }
-        let detail = format!("This request only: workspace edits, Python unittest and cargo test (execute project code), browser navigation and reads, captured file saves and scoped form controls. Other commands, arbitrary JavaScript and external integrations require separate approval.\n\nWorkspace: {}\nRequest: {prompt}", self.root.display());
+        if self.edits_only_grant {
+            let detail = format!(
+                "Send this task to the selected model and allow workspace edits for this task. Commands and browser actions require separate approval.\n\nWorkspace: {}\nRequest: {prompt}",
+                self.root.display()
+            );
+            self.task_approved = self.approve(TASK_APPROVAL, &detail)?;
+            return Ok(self.task_approved);
+        }
+        let detail = format!("This request only: workspace edits, Python unittest and cargo test (execute project code), browser navigation and reads, scoped or loopback GETs, captured file saves, and normal form controls on loopback pages or within mutation scope. Other operations ask separately before execution.\n\nWorkspace: {}\nRequest: {prompt}", self.root.display());
         self.task_approved = self.approve(TASK_APPROVAL, &detail)?;
         Ok(self.task_approved)
     }
@@ -472,6 +495,10 @@ impl ToolBox {
     }
 
     pub(crate) fn has_task_approval(&self) -> bool {
+        !self.edits_only_grant && self.has_edit_approval()
+    }
+
+    fn has_edit_approval(&self) -> bool {
         self.task_approved && self.allows_url_inspection() && !self.is_cancelled()
     }
 
@@ -624,7 +651,7 @@ impl ToolBox {
         self.write_file_checked(relative, new_content, None)
     }
 
-    fn write_file_checked(
+    pub(crate) fn write_file_checked(
         &self,
         relative: &str,
         new_content: &str,
@@ -665,7 +692,7 @@ impl ToolBox {
             new_content.ends_with('\n'),
             diff
         );
-        if !self.approve_task_step(&format!("Write {relative}"), &preview)? {
+        if !self.has_edit_approval() && !self.approve(&format!("Write {relative}"), &preview)? {
             return Ok(
                 json!({"ok":false,"denied":true,"status":"denied by user","category":"denied","execution_status":"not_executed"}),
             );
@@ -694,6 +721,18 @@ impl ToolBox {
         if self.is_cancelled() {
             return Ok(json!({"ok":false,"status":"cancelled"}));
         }
+        if let Some(dir) = self.journal.as_ref().filter(|_| existed) {
+            let name = path.strip_prefix(&self.root)?.to_string_lossy();
+            #[cfg(windows)]
+            let name = name.replace('\\', "/");
+            crate::studio::capture(dir, &name, &old_content, "before edit")?;
+            if self.is_cancelled()
+                || self.resolve(relative, true)? != path
+                || fs::read_to_string(&path)? != old_content
+            {
+                anyhow::bail!("File changed or edit cancelled during checkpoint");
+            }
+        }
         temp.persist(&path).map_err(|error| error.error)?;
         Ok(
             json!({"ok":true,"status":"written","path":relative,"storage":"disk","saved_to_disk":true,"bytes":new_content.len(),"ends_with_newline":new_content.ends_with('\n'),"sha256":format!("{:x}",Sha256::digest(new_content.as_bytes()))}),
@@ -705,7 +744,7 @@ impl ToolBox {
         if path.exists() {
             anyhow::bail!("Path already exists");
         }
-        if !self.approve_task_step("Create project directory", relative)? {
+        if !self.has_edit_approval() && !self.approve("Create project directory", relative)? {
             return Ok(
                 json!({"ok":false,"denied":true,"status":"denied by user","category":"denied","execution_status":"not_executed"}),
             );
@@ -738,7 +777,8 @@ impl ToolBox {
         {
             anyhow::bail!("Use HTTPS, or loopback HTTP; no URL credentials or fragments");
         }
-        if !self.approve("Fetch URL (GET, no browser session)", raw)? {
+        let approved_get = self.has_task_approval() && (local || self.scope.enabled);
+        if !approved_get && !self.approve("Fetch URL (GET, no browser session)", raw)? {
             return Ok(
                 json!({"ok":false,"denied":true,"status":"denied by user","category":"denied","execution_status":"not_executed"}),
             );
@@ -1194,19 +1234,52 @@ mod tests {
 
     use super::*;
     #[test]
+    fn interactive_turn_edits_workspace_without_granting_browser_actions() {
+        let root = tempfile::tempdir().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel::<ApprovalRequest>();
+        let mut tools = ToolBox::new(root.path().into(), ApprovalMode::Tui(tx));
+        tools.edits_only_grant = true;
+        assert!(!tools.has_edit_approval());
+        let responder = std::thread::spawn(move || {
+            let grant = rx.recv_timeout(Duration::from_secs(3)).unwrap();
+            assert_eq!(grant.action, TASK_APPROVAL);
+            grant.respond_to.send(true).unwrap();
+            let request = rx.recv_timeout(Duration::from_secs(3)).unwrap();
+            assert_eq!(request.action, "Browser navigation");
+            request.respond_to.send(false).unwrap();
+        });
+        assert!(tools.begin_task_approval("Hello").unwrap());
+        assert!(tools.has_edit_approval());
+        assert!(!tools.has_task_approval());
+        tools.create_directory("src").unwrap();
+        tools.write_file("src/example.txt", "test").unwrap();
+        assert!(!tools
+            .approve_task_step("Browser navigation", "example")
+            .unwrap());
+        responder.join().unwrap();
+        tools.end_task_approval();
+        assert!(!tools.has_edit_approval());
+    }
+
+    #[test]
     fn task_approval_expires_on_finish_denial_and_cancellation() {
         let root = tempfile::tempdir().unwrap();
         let (tx, rx) = std::sync::mpsc::channel::<ApprovalRequest>();
         let mut tools = ToolBox::new(root.path().into(), ApprovalMode::Tui(tx));
         let approvals = std::thread::spawn(move || {
-            for (prompt, accept) in [("first", true), ("second", false)] {
+            for (action, detail, accept) in [
+                (TASK_APPROVAL, "first", true),
+                ("Unlisted operation", "fixture", true),
+                (TASK_APPROVAL, "second", false),
+            ] {
                 let r = rx.recv_timeout(Duration::from_secs(3)).unwrap();
-                assert_eq!(r.action, TASK_APPROVAL);
-                assert!(r.detail.ends_with(prompt));
+                assert_eq!(r.action, action);
+                assert!(r.detail.ends_with(detail));
                 r.respond_to.send(accept).unwrap();
             }
         });
         assert!(tools.begin_task_approval("first").unwrap());
+        assert!(tools.approve("Unlisted operation", "fixture").unwrap());
         tools.create_directory("src").unwrap();
         tools.write_file("src/first.txt", "example").unwrap();
         assert_eq!(

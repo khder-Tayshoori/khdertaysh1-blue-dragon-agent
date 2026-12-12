@@ -1,0 +1,2 @@
+# Python review
+Read the requested local Python files and the nearest tests. Follow one example from input through its return value. Flag concrete correctness, typing, exception-handling and resource-lifetime issues with a path and line. State the expected and observed behavior for each. Suggest a small regression test for each issue. Report unexecuted tests as pending. Ask before editing or running code.
