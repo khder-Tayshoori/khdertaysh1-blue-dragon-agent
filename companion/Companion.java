@@ -19,7 +19,8 @@ import org.json.JSONObject;
 /** Thin, foreground companion. No account, disk permissions or native JS interface. */
 public final class Companion extends Activity {
     private static final String CHANNEL = "studio";
-    private static final int PICK = 10, VOICE = 11, SAVE = 12;
+    private static final int PICK = 10, VOICE = 11, SAVE = 12, CAMERA_PREVIEW = 13;
+    private WebView cameraPage;
     private LinearLayout root;
     private EditText address;
     private TextView info;
@@ -62,6 +63,7 @@ public final class Companion extends Activity {
     }
 
     private void home() {
+        cameraPage=null;
         if (voice!=null) { voice.close();voice=null; }
         handler.removeCallbacks(watch);
         if (selected != null) selected.onReceiveValue(null);
@@ -206,6 +208,23 @@ public final class Companion extends Activity {
                     } catch (Exception ignore) { message("Invalid speech action"); }
                     return true;
                 }
+                if ("studio-camera".equals(key)) {
+                    result.cancel();
+                    if (view!=page || cameraPage!=null) return true;
+                    new AlertDialog.Builder(Companion.this).setTitle("Capture one photo?")
+                        .setMessage("Use the camera app to return a preview. Check it before pressing Ask.")
+                        .setPositiveButton("Open camera",(d,i)->{
+                            if (view!=page || cameraPage!=null) return;
+                            cameraPage=view;
+                            try {
+                                startActivityForResult(new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE),CAMERA_PREVIEW);
+                            } catch (RuntimeException ex) {
+                                cameraPage=null;
+                                message("Camera unavailable. Choose a photo instead.");
+                            }
+                        }).setNegativeButton("Cancel",null).show();
+                    return true;
+                }
                 if ("studio-connect".equals(key)) {
                     result.cancel();
                     if (value==null || !value.startsWith("https://connect.composio.dev/link/")) return true;
@@ -258,6 +277,24 @@ public final class Companion extends Activity {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code,result,data);
         boolean ok = result==RESULT_OK && data!=null;
+        if (code==CAMERA_PREVIEW) {
+            WebView target=cameraPage;cameraPage=null;
+            if (!ok || target==null || target!=page) return;
+            try {
+                Object photo=data.getExtras()==null?null:data.getExtras().get("data");
+                if (!(photo instanceof android.graphics.Bitmap)) {
+                    message("No camera thumbnail. Choose a photo instead.");return;
+                }
+                android.graphics.Bitmap frame=(android.graphics.Bitmap)photo;
+                java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+                if ((long)frame.getWidth()*frame.getHeight()>2000000 ||
+                        !frame.compress(android.graphics.Bitmap.CompressFormat.JPEG,85,bytes) || bytes.size()>512000) {
+                    message("Choose the photo from the image picker instead.");return;
+                }
+                String image=android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);
+                target.evaluateJavascript("window.dragonPhoto?.("+JSONObject.quote(image)+")",null);
+            } catch (RuntimeException ex) { message("Unable to read camera thumbnail"); }
+        }
         if (code==PICK) finishPick(ok ? data.getData() : null);
         if (code==VOICE && ok) {
             ArrayList<String> words = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);

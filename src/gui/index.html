@@ -79,14 +79,14 @@
       <label id="talkModelBox">Installed local model<input id="talkModel" placeholder="Ollama model ID" spellcheck="false"></label>
       <div id="conversation" aria-label="Personal conversation" aria-live="polite"></div>
       <form id="privateForm">
-        <textarea id="say" rows="3" dir="auto" placeholder="شو عندي اليوم؟ · Ask a question or draft a reply" aria-label="Assistant message" required></textarea>
+        <textarea id="say" maxlength="30000" rows="3" dir="auto" placeholder="شو عندي اليوم؟ · Ask a question or draft a reply" aria-label="Assistant message" required></textarea>
         <div class="bar"><button id="askPrivate" class="primary">Ask</button><button type="button" id="replayAudio">Read answer</button><button type="button" id="taskFromTalk">To tasks</button><button type="button" id="emailFromTalk">To email draft</button></div>
       </form>
       <p class="hint">Try “my day”, “افتح البريد” or “ذكرني بكرا ١٤:٣٠ اجتماع”. Calls never approve account actions. Recent turns are included until cleared.</p>
       <div class="bar"><button id="briefNow">My day</button><button id="openInbox">Inbox</button><button id="notesMeeting">Meeting notes</button><button id="contentIdea">Content brief</button></div>
       <details id="visionBox"><summary>Show a picture or screen · local model</summary>
         <label>Camera or photo<input type="file" id="talkImage" accept="image/png,image/jpeg,image/webp" capture="environment"></label>
-        <div class="bar"><button id="snapScreen">Capture one screen frame</button><button id="removeFrame">Remove</button></div>
+        <div class="bar"><button id="snapCamera" hidden>Camera preview</button><button id="snapScreen">Capture one screen frame</button><button id="removeFrame">Remove</button></div>
         <canvas id="frame" hidden></canvas>
         <p class="hint">Drag to mark a region. Inspect the frame before sending it once with Ask. Requires a vision model. A screen capture stops after one frame.</p>
       </details>
@@ -94,6 +94,13 @@
         <p class="hint">Shared across your local projects, excluded from code conversations. Only selected text enters a draft. Do not store secrets.</p>
         <textarea id="preferences" rows="5" dir="auto" disabled aria-label="Personal preferences"></textarea>
         <div class="bar"><button id="saveProfile">Save</button><button id="pinProfile">Pin answer</button><button id="useProfile">Add to message</button><button id="forgetProfile">Erase</button></div>
+      </details>
+      <details><summary>My reusable prompts</summary>
+        <p class="hint">Choose a name and write instructions. Add {{input}} to insert your current draft. Templates are plain text saved with your personal memory. They cannot run commands.</p>
+        <label>Name<input id="promptName" maxlength="48" placeholder="Weekly report" dir="auto"></label>
+        <textarea id="promptText" rows="3" dir="auto" aria-label="Reusable prompt" placeholder="Write a weekly report from {{input}}. List decisions and next steps."></textarea>
+        <div class="bar"><button id="fromDraft">Copy my draft</button><button id="saveTemplate">Add to memory and save</button></div>
+        <div id="templates" class="bar"></div>
       </details>
       <details><summary>Search personal documents</summary>
         <p class="hint">Choose local TXT, Markdown, CSV or a prepared document index. Search happens in this tab. Tap an excerpt to put it into your draft.</p>

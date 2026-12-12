@@ -237,7 +237,9 @@ pub(crate) fn similar(data: &Value) -> Result<Value> {
     );
     ensure!(
         (2..=33).contains(&input.len())
-            && input.iter().all(|s| !s.trim().is_empty() && s.len() <= 6000)
+            && input
+                .iter()
+                .all(|s| !s.trim().is_empty() && s.len() <= 6000)
             && input.iter().map(String::len).sum::<usize>() <= 64000,
         "Select a question and up to 32 excerpts within 64 KB"
     );

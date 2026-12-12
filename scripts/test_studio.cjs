@@ -214,3 +214,11 @@ test("local comparison separates incomplete syntax coverage, parse failures and 
   assert.deepEqual(rows.sort(rank).map(r=>r.ms),[5,6,3,4,2,1]);
   assert.equal(rows.filter(r=>r.report?.complete).length,2);
 });
+
+test("templates load only explicit plain text and insert the draft literally",()=>{
+  const item={name:"Assistant",body:"Summarize {{input}} in Arabic"};
+  assert.deepEqual(T.templates("normal note\n@prompt invalid\n@prompt "+JSON.stringify(item)),[item]);
+  assert.equal(T.expand(item.body,"$& {{input}}"),"Summarize $& {{input}} in Arabic");
+  assert.equal(T.expand("Review","Hello"),"Review\n\nHello");
+  assert.throws(()=>T.expand("{{input}}".repeat(12),"large"));
+});

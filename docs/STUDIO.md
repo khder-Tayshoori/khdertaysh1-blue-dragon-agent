@@ -1,5 +1,7 @@
 # Blue Dragon Studio
 
+See [Talk and Apps](PERSONAL.md) for personal voice conversations, reviewable account actions, document search, camera questions, local memory and comparisons between local coding models.
+
 Studio runs locally on the device that owns your project. This guide covers the draft branch. A normal released installer can still give you an older executable.
 
 ## Start from this checkout

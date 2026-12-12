@@ -32,12 +32,15 @@ final class VoiceController {
     private int turn = -1;
     private JSONObject waiting, request;
 
+    private boolean initialized;
+
     VoiceController(Activity owner, WebView view) {
         this.owner=owner;
         this.view=view;
         speaker=new TextToSpeech(owner,status -> owner.getWindow().getDecorView().post(()->{
             if (closed) return;
             ready=status==TextToSpeech.SUCCESS;
+            initialized=true;
             if (ready) speaker.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) {}
                 @Override public void onDone(String id) { ended(id,"done"); }
@@ -102,6 +105,7 @@ final class VoiceController {
         turn=id;
         try {
             if ("speak".equals(action)) {
+                if (!ready && initialized) { emit(id,"error","Speech output is unavailable");return; }
                 if (!ready) { waiting=obj; return; }
                 speak(obj,offline);
             } else if ("listen".equals(action)) {

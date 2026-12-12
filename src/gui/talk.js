@@ -45,7 +45,25 @@ const TalkCore=(()=>{
     const m=t.match(/^(?:remind me|add task|ذكرني|ذكّرني|ضيف مهمة|أضف مهمة)\s+(.+)$/u);
     return m?{task:text.trim().slice(text.trim().indexOf(m[1])>=0?text.trim().indexOf(m[1]):t.length-m[1].length)}:null;
   }
-  return {turns,chunks,passages,intent};
+  function templates(text) {
+    const items=[];
+    for(const line of text.split("\n")) {
+      if(!line.startsWith("@prompt "))continue;
+      try {
+        const {name,body}=JSON.parse(line.slice(8));
+        if(typeof name==="string" && typeof body==="string" && name.trim() && body.trim())
+          items.push({name,body});
+      }catch { /* Malformed lines remain editable plain notes. */ }
+    }
+    return items;
+  }
+  function expand(body,input) {
+    if(body.split("{{input}}").length>5)throw Error("Use up to four input placeholders");
+    const text=body.includes("{{input}}")?body.replaceAll("{{input}}",()=>input):[body,input].filter(Boolean).join("\n\n");
+    if(length(text)>28000)throw Error("Shorten the combined draft");
+    return text;
+  }
+  return {turns,chunks,passages,intent,templates,expand};
 })();
 if(typeof module!=="undefined") module.exports=TalkCore;
 
@@ -185,6 +203,7 @@ const talk=typeof document==="undefined"?null:(()=>{
   async function send(text,speak=false) {
     if(!text.trim() || !visible()) return end();
     const image=!el("frame").hidden;
+    if(speak && image)return end("Use Ask to submit a picture");
     const route=image?null:TalkCore.intent(text);
     const id=++serial;
     display("thinking","Thinking…");
@@ -233,7 +252,12 @@ const talk=typeof document==="undefined"?null:(()=>{
   on("interrupt",()=>{end();continuing=true;microphone();});
   on("replayAudio",()=>{continuing=false;read(last);});
   on("talkReset",clear);
-  on("briefNow",()=>{if(phase==="idle")return send("my day",false);});
+  on("briefNow",async()=>{
+    if(phase!=="idle")return;
+    const token=serial;
+    const summary=await today(false);
+    if(token===serial && visible()){line("You","My day");answer(summary,false);}
+  });
   on("openInbox",()=>apps.go("gmail","GMAIL_FETCH_EMAILS"));
   on("taskFromTalk",()=>stage(last));
   on("emailFromTalk",()=>apps.go("gmail","GMAIL_CREATE_EMAIL_DRAFT",last));
@@ -281,6 +305,25 @@ const talk=typeof document==="undefined"?null:(()=>{
       if(token===frameVersion && visible())draw(bmp,bmp.width,bmp.height);
     } finally {bmp.close();}
   });
+  el("snapCamera").hidden=!companion;
+  let cameraSession;
+  on("snapCamera",()=>{
+    if(!offline||!visible()||phase!=="idle")throw Error("Finish the current turn first");
+    cameraSession=session;
+    window.prompt("studio-camera","");
+  });
+  window.dragonPhoto=async jpeg=>{
+    if(!offline || !cameraSession || cameraSession!==session || active!=="Talk")return;
+    cameraSession=null;
+    try {
+      const bytes=Uint8Array.from(atob(jpeg),c=>c.charCodeAt(0));
+      const token=frameVersion;
+      const bmp=await createImageBitmap(new Blob([bytes],{type:"image/jpeg"}));
+      try {
+        if(token===frameVersion && active==="Talk")draw(bmp,bmp.width,bmp.height);
+      } finally {bmp.close();}
+    }catch(e){showIssue(e);}
+  };
   on("snapScreen",async()=>{
     if(!offline || !visible())return;
     removeFrame();
@@ -324,6 +367,7 @@ const talk=typeof document==="undefined"?null:(()=>{
     if(!profile || current.read_only)throw Error("No writable profile");
     const text=el("preferences").value;
     profile=await studio("update_preferences",{text,revision:profile.revision});
+    drawTemplates();
     notice("Personal memory saved on this device");
   }
   on("saveProfile",saveProfile);
@@ -336,7 +380,28 @@ const talk=typeof document==="undefined"?null:(()=>{
     el("preferences").value=[el("preferences").value,last].filter(Boolean).join("\n");
     notice("Review the text and tap Save to keep it.");
   });
-  on("useProfile",()=>append(el("preferences").value));
+  on("useProfile",()=>append(el("preferences").value.split("\n").filter(line=>!line.startsWith("@prompt ")).join("\n")));
+  function drawTemplates() {
+    const bar=el("templates");bar.replaceChildren();
+    for(const {name,body} of TalkCore.templates(profile?.text||"")) {
+      control(bar,name,()=>{
+        const box=el("say");
+        box.value=TalkCore.expand(body,box.value);box.focus();
+      });
+    }
+  }
+  on("fromDraft",()=>{el("promptText").value=el("say").value;});
+  on("saveTemplate",async()=>{
+    if(changed())throw Error("Save your personal memory changes first");
+    const name=el("promptName").value.trim(),body=el("promptText").value.trim();
+    if(!name || !body || body.length>2000)throw Error("Enter a name and up to 2000 characters of instructions");
+    if(TalkCore.templates(profile.text).some(t=>t.name===name))throw Error("Name already used. Edit the entry in personal memory.");
+    const value=[profile.text,"@prompt "+JSON.stringify({name,body})].filter(Boolean).join("\n");
+    if(new TextEncoder().encode(value).length>8192)throw Error("Personal memory limit reached");
+    el("preferences").value=value;
+    await saveProfile();
+    el("promptName").value=el("promptText").value="";
+  });
   function search(matches) {
     const box=el("passages");box.replaceChildren();
     if(!docs.length)return;
@@ -419,9 +484,11 @@ const talk=typeof document==="undefined"?null:(()=>{
     notice(alerts?"Desktop alerts enabled for this tab":"Desktop alerts not enabled");
   });
   function reset(state) {
-    clear();clearDocs();profile=null;offline=state.offline;notified.clear();alerts=false;
+    cameraSession=null;clear();clearDocs();profile=null;offline=state.offline;notified.clear();alerts=false;
     el("preferences").value=el("talkModel").value=el("dailyItems").textContent="";
     el("briefOn").checked=el("continueCall").checked=false;
+    el("promptName").value=el("promptText").value=el("embeddingModel").value="";
+    drawTemplates();
     el("semanticBox").hidden=el("talkModelBox").hidden=el("visionBox").hidden=!offline;
     el("snapScreen").hidden=!navigator.mediaDevices?.getDisplayMedia;
     el("voicePolicy").textContent=offline?
@@ -435,8 +502,9 @@ const talk=typeof document==="undefined"?null:(()=>{
       profile=await studio("preferences");
       el("preferences").value=profile.text;
     }
-    el("preferences").disabled=el("saveProfile").disabled=el("pinProfile").disabled=
+    drawTemplates();
+    el("saveTemplate").disabled=el("preferences").disabled=el("saveProfile").disabled=el("pinProfile").disabled=
       el("forgetProfile").disabled=current.read_only;
   }
-  return {open,end,draft,reset,dirty:()=>Boolean(changed()||el("say").value.trim())};
+  return {open,end,draft,reset,dirty:()=>Boolean(changed()||el("say").value.trim()||el("promptText").value.trim())};
 })();
