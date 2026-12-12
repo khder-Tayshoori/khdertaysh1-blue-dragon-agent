@@ -16,5 +16,5 @@ Your choices
 Disable microphone and notification permissions in Android settings. Clear conversations in Talk, remove personal notes with Erase, and disconnect services in Apps before removing the configuration. Revoke grants with each provider too. Forget keys and settings removes saved model and broker settings. Erase all app data or uninstall to delete app-local records. Copies in exported files, external services and providers remain subject to their own controls. Do not post account details in public reports.
 
 Contact and feedback
-Use Report a problem to open the project's public issue form. No transcript is attached automatically. Project contact for privacy questions and requests
+In builds with the in-app report service enabled, the developer receives the category and optional text you submit. The service records the submission time, keeps the report for 30 days and processes network metadata for delivery. Reports are used to review app quality and safety. Without a report service the app offers the public GitHub issue form and asks before opening it. No transcript is attached automatically. Project contact for privacy questions and requests
 https://github.com/khder-Tayshoori/khdertaysh1-blue-dragon-agent/issues

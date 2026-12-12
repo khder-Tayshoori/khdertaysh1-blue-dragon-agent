@@ -81,6 +81,10 @@ Build a report or checkpoint log, edit the text and inspect the result before sh
 
 Choose a unique passphrase of 12 or more characters and keep it separately. The browser derives a key using PBKDF2-SHA-256 with 600,000 iterations and a random 16-byte salt. AES-256-GCM uses a fresh 12-byte nonce. The plaintext limit is 2 MB. On the other device open **Transfer**, select the file and decrypt. Inspect the text and choose which pieces to append to notes or a draft. No imported text executes or sends automatically. Copy your working tree separately if needed.
 
+## Standalone Android build
+
+See [Blue Dragon Mobile](../mobile/README.md) for the separate, self-contained Android workspace, build instructions and setup. It launches a packaged Rust library without a local server.
+
 ## Android Companion development build
 
 The optional Android client connects to the private Studio URL on the same phone. The agent still runs in Termux. Build on Linux with a JDK supporting `--release 8`, Android SDK platform 35, current build-tools, `zip` and `ANDROID_HOME` or `ANDROID_SDK_ROOT` configured.

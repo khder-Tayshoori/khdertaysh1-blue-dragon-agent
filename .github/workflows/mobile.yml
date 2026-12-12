@@ -38,8 +38,10 @@ jobs:
       - name: Assemble private test and unsigned store candidates
         if: hashFiles('mobile/app/build.gradle') != ''
         run: |
-          gradle --no-daemon -p mobile :app:assembleDebug :app:assembleRelease :app:bundleRelease
+          node --test mobile/feedback/test.mjs
+          gradle --no-daemon -p mobile :app:assembleDebug :app:assembleCatalog :app:assembleRelease :app:bundleRelease
           bash mobile/verify.sh
+          bash mobile/test-signing.sh
       - name: Allow the Android emulator to use KVM
         if: hashFiles('mobile/smoke.py') != ''
         run: sudo chmod a+rw /dev/kvm
@@ -49,7 +51,9 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_6
-          script: python3 mobile/smoke.py
+          script: |
+            python3 mobile/smoke.py
+            python3 mobile/smoke.py --catalog
       - uses: actions/upload-artifact@v4
         if: hashFiles('mobile/app/build.gradle') != ''
         with:

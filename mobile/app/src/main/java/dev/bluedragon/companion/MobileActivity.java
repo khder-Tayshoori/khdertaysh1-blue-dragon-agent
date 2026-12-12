@@ -18,6 +18,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.*;
 import dev.bluedragon.mobile.R;
+import dev.bluedragon.mobile.BuildConfig;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -47,6 +48,48 @@ public final class MobileActivity extends Companion {
     private boolean arabic;
     private String tr(String en,String ar){return arabic?ar:en;}
 
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        if(BuildConfig.CATALOG) {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            catalogCard(false);
+            catalogCard(true);
+        }
+        if(android.os.Build.VERSION.SDK_INT>=33)
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::back);
+    }
+    // Render the app's own brand artwork at store dimensions. No user data is used.
+    private void catalogCard(boolean wide){
+        int w=wide?1024:512,h=wide?500:512;
+        android.graphics.Bitmap frame=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas=new android.graphics.Canvas(frame);
+        android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setShader(new android.graphics.LinearGradient(0,0,w,h,0xff051225,0xff113b61,android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawRect(0,0,w,h,paint);paint.setShader(null);
+        android.graphics.drawable.Drawable logo=getDrawable(R.drawable.dragon_logo);
+        if(wide){
+            paint.setColor(ACCENT);paint.setTextSize(23);paint.setLetterSpacing(.18f);
+            canvas.drawText("M O B I L E",76,154,paint);
+            paint.setLetterSpacing(-.035f);paint.setTextSize(83);paint.setColor(INK);
+            paint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+            canvas.drawText("Blue Dragon",70,256,paint);
+            paint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+            paint.setTextSize(32);paint.setLetterSpacing(0);paint.setColor(0xffbbdaef);
+            canvas.drawText("Code, plan and talk on Android",74,326,paint);
+            logo.setBounds(566,35,996,465);
+        } else logo.setBounds(27,27,485,485);
+        logo.draw(canvas);
+        try(OutputStream out=openFileOutput(wide?"feature.png":"icon.png",MODE_PRIVATE)){
+            frame.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+        }catch(IOException e){throw new IllegalStateException("Catalog artwork unavailable",e);}
+        finally{frame.recycle();}
+    }
+    private void back(){
+        if(page!=null)returnHome();
+        else if(!starting && status!=null && !status.isAttachedToWindow())dashboard();
+        else if(!starting)finish();
+    }
     @Override protected boolean standalone(){return true;}
     @Override protected void mobileHome() {
         epoch++;
@@ -272,6 +315,43 @@ public final class MobileActivity extends Companion {
             }).show();
     }
     private void report(){
+        if(BuildConfig.REPORT_URL.isEmpty()){publicReport();return;}
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(10),dp(20),dp(6));
+        label(form,tr("Only the category and your description will be sent. Do not include personal information.",
+            "سنرسل الفئة والوصف فقط. لا تضع معلومات شخصية."),14,MUTED,false);
+        Spinner category=new Spinner(this);
+        String[] options={tr("Unsafe content","محتوى ضار"),tr("Incorrect response","إجابة غير صحيحة"),
+            tr("Privacy concern","الخصوصية"),tr("Other","أخرى")};
+        category.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,options));
+        add(form,category,12);
+        EditText details=field(form,tr("Description · optional","الوصف · اختياري"),"",false);
+        details.setSingleLine(false);details.setMaxLines(4);
+        details.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(600)});
+        new AlertDialog.Builder(this).setTitle(tr("Report to developer","الإبلاغ للمطوّر")).setView(form)
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(tr("Send report","إرسال البلاغ"),(d,i)->{
+                String[] codes={"unsafe","inaccurate","privacy","other"};
+                String code=codes[category.getSelectedItemPosition()],description=details.getText().toString();
+                POOL.execute(()->sendReport(code,description));
+            }).show();
+    }
+    private void sendReport(String category,String details){
+        javax.net.ssl.HttpsURLConnection conn=null;
+        boolean delivered=false;
+        try{
+            byte[] body=new JSONObject().put("category",category).put("details",details).toString().getBytes(StandardCharsets.UTF_8);
+            conn=(javax.net.ssl.HttpsURLConnection)new java.net.URL(BuildConfig.REPORT_URL).openConnection();
+            conn.setRequestMethod("POST");conn.setInstanceFollowRedirects(false);
+            conn.setRequestProperty("Content-Type","application/json");conn.setDoOutput(true);
+            conn.setFixedLengthStreamingMode(body.length);conn.setConnectTimeout(12000);conn.setReadTimeout(12000);
+            try(OutputStream out=conn.getOutputStream()){out.write(body);}
+            delivered=conn.getResponseCode()==201;
+        }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
+        final boolean ok=delivered;
+        runOnUiThread(()->{if(!isDestroyed())message(ok?tr("Report received","تم استلام البلاغ"):tr("Delivery not confirmed","لم يتأكد الاستلام"));});
+    }
+    private void publicReport(){
         new AlertDialog.Builder(this).setTitle(tr("Report an AI response or app problem","الإبلاغ عن رد أو مشكلة"))
             .setMessage(tr("Open the project issue form. Posts are public. Describe the problem without private content. No messages or files are attached automatically.",
                 "نموذج GitHub علني. صف المشكلة دون بيانات خاصة. لن يتم إرفاق المحادثة أو الملفات تلقائياً."))
@@ -372,10 +452,6 @@ public final class MobileActivity extends Companion {
                 .setPositiveButton(android.R.string.ok,(d,i)->{if(current==page)home();}).show();
         });
     }
-    @Override public void onBackPressed(){
-        if(page!=null)returnHome();
-        else if(!starting && status!=null && !status.isAttachedToWindow())dashboard();
-        else if(!starting)super.onBackPressed();
-    }
+    @Override public void onBackPressed(){back();}
     @Override protected void onDestroy(){epoch++;super.onDestroy();}
 }

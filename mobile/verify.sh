@@ -7,6 +7,10 @@ mkdir -p candidates
 cp app/build/outputs/apk/debug/app-debug.apk candidates/Blue-Dragon-Mobile-preview.apk
 cp app/build/outputs/apk/release/app-release-unsigned.apk candidates/Blue-Dragon-Mobile-unsigned.apk
 cp app/build/outputs/bundle/release/app-release.aab candidates/Blue-Dragon-Mobile-unsigned.aab
+mkdir -p candidates/store
+cp store/*.md candidates/store/
+cp README.md candidates/README.md
+cp sign.sh candidates/sign.sh
 cd candidates
 "$tools/apksigner" verify --verbose Blue-Dragon-Mobile-preview.apk
 for apk in *.apk; do

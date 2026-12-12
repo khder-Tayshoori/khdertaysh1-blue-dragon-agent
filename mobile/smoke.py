@@ -4,8 +4,10 @@ from xml.etree import ElementTree
 import re
 import subprocess
 import time
+import sys
 
-package = "dev.bluedragon.mobile.preview"
+catalog = "--catalog" in sys.argv
+package = "dev.bluedragon.mobile.catalog" if catalog else "dev.bluedragon.mobile.preview"
 component = package + "/dev.bluedragon.companion.MobileActivity"
 
 
@@ -14,7 +16,7 @@ def adb(*args, timeout=60):
                           encoding="utf-8", errors="replace").stdout
 
 
-def find(label, *, tap=False, limit=40):
+def find(label, *, tap=False, limit=45, scroll=False):
     until = time.monotonic() + limit
     labels = []
     while time.monotonic() < until:
@@ -32,9 +34,13 @@ def find(label, *, tap=False, limit=40):
                 continue
             if tap:
                 a, b, c, d = map(int, re.findall(r"\d+", el.get("bounds")))
+                if c-a < 10 or d-b < 10 or el.get("enabled")=="false":
+                    continue
                 adb("shell", "input", "tap", str((a+c)//2), str((b+d)//2))
             print("Android UI passed", label, flush=True)
             return
+        if scroll:
+            adb("shell","input","swipe","983","1770","983","1100","420")
     print("Visible labels", [n[:100] for n in labels[:35]])
     print(adb("logcat", "-d", "-t", "300", "AndroidRuntime:E", "chromium:E", "libc:F", "*:S")[-1900:])
     raise AssertionError("Missing " + label)
@@ -45,28 +51,63 @@ def launch():
     assert "Status: ok" in status, status
 
 
-apk = Path("mobile/candidates/Blue-Dragon-Mobile-preview.apk")
+def capture(name):
+    if not catalog:
+        return
+    # Catalog uses a fresh, offline emulator and has its own app ID and empty data.
+    assert package.endswith(".catalog")
+    time.sleep(.5)
+    image = subprocess.check_output(["adb","exec-out","screencap","-p"], timeout=10)
+    assert image.startswith(b"\x89PNG\r\n\x1a\n") and len(image) > 35000
+    dest = Path("mobile/candidates/store/screenshots")
+    dest.mkdir(parents=True,exist_ok=True)
+    (dest/(name+".png")).write_bytes(image)
+
+
+apk = Path("mobile/app/build/outputs/apk/catalog/app-catalog.apk" if catalog else "mobile/candidates/Blue-Dragon-Mobile-preview.apk")
 assert "Success" in adb("install","-r",str(apk),timeout=120)
 adb("shell","settings","put","system","font_scale","1.0")
-adb("shell","wm","size","1080x2200")
+adb("shell","wm","size","1080x1920" if catalog else "1080x2200")
 adb("shell","wm","density","360")
 adb("shell","svc","wifi","disable")
 adb("shell","svc","data","disable")
 try:
     launch()
+    find("Open Studio")
+    capture("01-home")
+    if catalog:
+        for name in ("icon.png","feature.png"):
+            image=subprocess.check_output(["adb","exec-out","run-as",package,"cat","files/"+name],timeout=10)
+            assert image.startswith(b"\x89PNG\r\n\x1a\n") and len(image)>30000
+            (Path("mobile/candidates/store")/name).write_bytes(image)
     find("Open Studio",tap=True)
     find("Plan my day")
     find("Files",tap=True)
     find("Example",tap=True)
     find("Change set")
+    capture("02-code")
+    if not catalog:
+        find("Compare with disk",tap=True,scroll=True)
+        find("Review and apply",tap=True,scroll=True)
+        find("Approve once",tap=True)
+        time.sleep(2)
+        find("Files",tap=True)
+        find("hello.py")
     find("Talk",tap=True)
     find("Start talking")
+    capture("03-talk")
     find("Apps",tap=True)
     find("Connected apps")
+    capture("04-apps")
     adb("shell","am","force-stop",package)
     launch()
     find("Talk to Dragon",tap=True)
     find("Personal assistant")
+    if not catalog:
+        find("Files",tap=True)
+        find("hello.py",tap=True)
+        find("Review edit",scroll=True)
+        print("Approved new file survived a full process restart")
     print("Standalone restart and offline Studio passed without another application")
 finally:
     adb("shell","svc","wifi","enable")

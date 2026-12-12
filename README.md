@@ -6,6 +6,10 @@ Blue Dragon is a Rust coding agent for the terminal. Open it in your project to 
 
 [![Release](https://img.shields.io/github/v/release/khdertaysh1/khdertaysh1-blue-dragon-agent)](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/releases/latest) [![CI](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+## Android app preview
+
+[Blue Dragon Mobile](mobile/README.md) embeds the Rust workspace in a standalone Android application. Try the preview APK from this draft’s **Blue Dragon Mobile** checks. It can edit files and plan tasks without a terminal. Model services are optional. The Android ARM64 CLI below is a separate download.
+
 ## Quick Start
 
 Open a terminal in the project folder you want Blue Dragon to work in. These commands install and start **Blue Dragon 1.1.14.4** and verify the executable's SHA-256 and reported version.
