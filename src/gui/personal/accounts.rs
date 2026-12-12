@@ -241,6 +241,9 @@ impl Hub {
             );
         }
         let _lock = crate::session::lock(home, "personal")?;
+        #[cfg(all(target_os = "android", feature = "mobile-runtime"))]
+        let config: Config = serde_json::from_value(crate::gui::android::connections()?)?;
+        #[cfg(not(all(target_os = "android", feature = "mobile-runtime")))]
         let config: Config = read(&home.join(CONFIG))?;
         let mut profile: Profile = read(&home.join(PROFILE))?;
         let write = config.allow_writes && !read_only;

@@ -10,6 +10,9 @@ repository = "https://github.com/khdertaysh1/khdertaysh1-blue-dragon-agent"
 name = "blue-dragon"
 path = "src/main.rs"
 
+[features]
+mobile-runtime = []
+
 [dependencies]
 httparse = "1"
 libc = "0.2"

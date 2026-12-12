@@ -1,6 +1,8 @@
 //! Graphical clients for the same interactive agent as the terminal.
 #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 pub(crate) mod desktop;
+#[cfg(all(target_os = "android", feature = "mobile-runtime"))]
+pub(crate) mod android;
 mod http;
 mod personal;
 
