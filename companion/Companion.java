@@ -169,7 +169,7 @@ public final class Companion extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String url = r.getUrl().toString();
                 if (url.equals(base) || url.equals(raw) || url.equals(base+"api") || url.equals(base+"app.js") ||
-                        url.equals(base+"core.js") || url.equals(base+"studio.js") || url.equals(base+"app.css"))
+                        url.equals(base+"desk.js") || url.equals(base+"core.js") || url.equals(base+"studio.js") || url.equals(base+"app.css"))
                     return null;
                 return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
             }
@@ -209,7 +209,7 @@ public final class Companion extends Activity {
                 int split = value.indexOf(':');
                 if (split < 1 || split > 64) return true;
                 String file = value.substring(0,split);
-                if (!file.matches("[a-z-]+\\.(bdst|html|patch|md)")) return true;
+                if (!file.matches("[a-z-]+\\.(bdst|html|patch|md|ics)")) return true;
                 try {
                     pendingExport = android.util.Base64.decode(value.substring(split+1),0);
                     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)

@@ -52,10 +52,10 @@ let filePaths = [], versions = [], graphData, graphEdges, report, pending, usage
 const notice = text => { el("notice").textContent = text; };
 const dirty = () => editorFile && el("editor").value !== editorFile.content.replace(/\r\n?/g,"\n");
 const notesDirty = () => notesRecord && el("notes").value !== notesRecord.text;
-const discard = () => !(dirty() || notesDirty() || el("prompt").value) ||
-  confirm("Discard your unsaved editor, notes and message drafts?");
+const discard = () => !(dirty() || notesDirty() || desk.dirty() || el("prompt").value) ||
+  confirm("Discard unsaved editor, change set, task, notes and message drafts?");
 window.addEventListener("beforeunload",e => {
-  if (dirty() || notesDirty()) { e.preventDefault(); e.returnValue = ""; }
+  if (dirty() || notesDirty() || desk.dirty()) { e.preventDefault(); e.returnValue = ""; }
 });
 function draft(text) {
   const input = el("prompt");
@@ -83,12 +83,14 @@ async function showPage(name) {
   if (name === "Memory") await memory();
   if (name === "Graph") await diagram();
   if (name === "Review") await evidence();
+  if (name === "Changes" || name === "Today") await desk.open(name);
 }
 window.onStudio = state => {
   if (!state.studio) return;
   if (projectSession !== state.session) {
     lastReceiptRevision = null;
     if (projectSession) clearProject();
+    desk.reset();
     previousBusy = false;
     projectSession = state.session;
     document.title = el("brand").textContent = "Blue Dragon Studio";
@@ -106,6 +108,7 @@ window.onStudio = state => {
   if (state.approval) el("approval").scrollIntoView({block:"nearest"});
   if (!state.busy && (previousBusy || (r && lastReceiptRevision !== state.revision)) && !state.approval) {
     lastReceiptRevision = state.revision;
+    desk.finished(state);
     if (r?.error) showIssue(new Error(r.error));
     if (r?.output != null) {
       usage = r;

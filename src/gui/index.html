@@ -8,6 +8,7 @@
   <script defer src="/core.js"></script>
   <script defer src="/app.js"></script>
   <script defer src="/studio.js"></script>
+  <script defer src="/desk.js"></script>
 </head>
 <body>
   <header>
@@ -57,7 +58,7 @@
         <div>
           <div id="filename">Choose an existing UTF-8 file</div>
           <textarea rows="15" spellcheck="false" aria-label="File contents" id="editor" disabled></textarea>
-          <div class="bar"><button id="save" class="primary">Review edit</button><button id="checkpoint">Checkpoint</button><button id="undo">Undo edit</button></div>
+          <div class="bar"><button id="save" class="primary">Review edit</button><button id="stageFile">Add to Changes</button><button id="checkpoint">Checkpoint</button><button id="undo">Undo edit</button></div>
           <p class="hint">A checkpoint is saved before each direct edit to an existing file. Up to 64 versions per workspace.</p>
           <details><summary>HTML preview · no scripts or network</summary><iframe title="Isolated document preview" sandbox="" id="preview"></iframe></details>
           <h2>File history</h2>
@@ -66,6 +67,50 @@
           <pre id="patchBody"></pre>
         </div>
       </div>
+    </section>
+    <section data-page="Changes" hidden>
+      <div class="bar"><h1>Change set</h1><button id="refreshSets">History</button></div>
+      <p class="hint">Group up to 4 small files for one review. Each version can use 4 KiB, with 16 KiB combined. Apply and rollback each require approval.</p>
+      <fieldset id="setPanel">
+        <legend id="setCount">No files selected</legend>
+        <div class="bar"><button id="pickFile">Choose from Files</button><button id="clearSet">Clear selection</button></div>
+        <details><summary>New text file</summary>
+          <label>Project path<input id="newPath" placeholder="docs/intro.md" maxlength="512"></label>
+          <button id="createStage">Add blank draft</button>
+        </details>
+        <div id="staged"></div>
+        <details><summary>Replace literal text across selected files</summary>
+          <div class="pair"><label>Find<input id="findWord" maxlength="4096"></label><label>Replace with<input id="replaceWord" maxlength="4096"></label></div>
+          <div class="bar"><button id="replaceAll">Replace in drafts</button><button id="undoDrafts">Revert last batch</button></div>
+        </details>
+        <details id="localProposal"><summary>Ask your local coding model</summary>
+          <p class="hint">The request includes the selected source text. Review it in Chat, then send. Return here to load the reply into the drafts.</p>
+          <label>Goal<textarea id="goal" rows="3" dir="auto" placeholder="Extract a function and update its callers"></textarea></label>
+          <div class="bar"><button id="draftChanges">Prepare request</button><button id="useProposal">Load last reply</button></div>
+        </details>
+        <div class="bar"><button id="previewSet">Compare with disk</button><button id="applySet" class="primary" disabled>Review and apply</button></div>
+        <pre id="groupDiff"></pre>
+      </fieldset>
+      <h2>Change history</h2>
+      <p class="hint">A group rollback checks each saved version first. It can remove new files created by that group. Interrupted operations may require manual review.</p>
+      <div id="sets"></div>
+    </section>
+    <section data-page="Today" hidden>
+      <div class="bar"><h1>Plan my day</h1><button id="reloadBoard">Refresh</button></div>
+      <p class="hint">Private to this workspace. Times follow this device. Flexible tasks fit around appointments and prerequisites.</p>
+      <div class="bar"><label>Day<input type="date" id="day"></label><label>Start<input type="time" id="from" value="09:00"></label><label>Finish<input type="time" id="until" value="18:00"></label></div>
+      <div id="dayStats"></div><div id="schedule"></div><div id="conflicts"></div>
+      <div class="bar"><button id="calendar">Calendar .ics</button><button id="brief">Daily brief .md</button><button id="discuss">Add plan to chat</button></div>
+      <fieldset id="taskPanel">
+        <legend id="formTitle">New tasks</legend>
+        <label>One task per line<textarea id="quick" rows="3" dir="auto" placeholder="بكرا ١٤:٣٠ اجتماع ٣٠د !١&#10;Review release notes 25m"></textarea></label>
+        <p class="hint">Try today, tomorrow, بكرا, a date, 14:30, 25m or !1. Omit the time for a flexible task. Inline values override the defaults.</p>
+        <div class="bar"><label>Task date<input type="date" id="taskDate"></label><label>Fixed time<input type="time" id="fixed"></label><label>Minutes<input id="duration" type="number" min="5" max="480" value="25"></label></div>
+        <div class="bar"><label>Priority<select id="priority"><option value="1">1 · High</option><option value="2" selected>2 · Normal</option><option value="3">3 · Low</option></select></label>
+          <label>Start after<select id="afterTask"></select></label></div>
+        <div class="bar"><button id="saveTasks" class="primary">Save tasks</button><button id="cancelTask">Reset</button><button id="fromPlan">Import open plan steps</button><button id="fromReply">Extract checkboxes</button></div>
+      </fieldset>
+      <details id="backlog"><summary id="taskCount">All tasks</summary><div id="allTasks"></div></details>
     </section>
     <section data-page="Memory" hidden>
       <h1>Project memory</h1>

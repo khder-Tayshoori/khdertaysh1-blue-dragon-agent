@@ -103,3 +103,30 @@ python3 scripts/test_studio_ui.py /usr/bin/google-chrome
 The binary benchmark uses disposable workspaces and reports cumulative milliseconds for each milestone, including a read-only run, 30 note revisions, approval, concurrent edits, restore and local model response handling. It only starts the synthetic model fixture if port 11434 is free. The browser test uses fixture data at narrow and wide viewport sizes. The Android job compiles, signs, verifies, installs and launches the debug app on an API 35 emulator.
 
 For device acceptance, try the real Termux connection, edit and deny a change, save and restore it, test an image share, dictate a draft, verify an alert, export and import a bundle, and test printing. Repeat with an installed local vision model. Emulator launch and synthetic inference alone cannot validate those device-specific steps.
+
+## Review a coordinated edit on your phone
+
+Open **Files** and choose **Add to Changes** for each related file. If the editor has unsaved changes, confirm moving them into the group. **Changes** also accepts a project-relative path for a new text file in an existing directory. Drafts stay in this tab until applied or discarded.
+
+- Edit the drafts individually or replace a literal string across the selection. **Revert last batch** undoes the last group transformation before applying it.
+- For an offline model, fill in the goal and choose **Prepare request**. Review the complete source in Chat, then send it to your local model. Return to **Changes** and choose **Load last reply**. The client accepts replacements only for selected paths, ignores model-supplied hashes, and leaves the results in the editor. Check the proposed code yourself.
+- Choose **Compare with disk**. The server binds the preview to the exact paths, old hashes and proposed text. **Review and apply** shows a combined diff in a separate approval dialog. Editing a draft expires its preview. The server checks all source versions again after approval.
+- **Change history** shows the last 64 group journals. **Review rollback** requires another approval and matching file contents. Rolling back a newly created file removes it. Group journals store local before and after text separately from single-file checkpoints. Changes made outside Studio can invalidate a rollback.
+
+The existing native proposal engine supports up to four UTF-8 text files, 4 KiB per version and 16 KiB combined old and new content. The displayed review is limited to 120 lines and 7,000 bytes. Split larger edits. Each write is checked separately. The group is not an atomic filesystem transaction. If an interruption leaves an unknown result, inspect the files and journal before making further changes. Readback checks the bytes on disk. Run the project's own tests to validate behavior.
+
+## Plan the day without an account
+
+Open **Today**. Pick a date, work hours and a default duration. Add one item per line, optionally with a priority (`!1` is highest), a date, a fixed time or a duration.
+
+```text
+Review the UI 45m !1
+بكرا ١٤:٣٠ اجتماع ٣٠د
+Write a change log tomorrow 25m
+```
+
+The selected task date applies unless a line contains `today`, `tomorrow`, `اليوم`, `بكرا`, `غداً` or an ISO date. Times use the device's local 24-hour clock. **Import open plan steps** and **Extract checkboxes** bring draft tasks from the current plan or the last assistant reply. Inspect and save them explicitly.
+
+Use **Start after** to specify a prerequisite. The board rejects cycles, schedules flexible tasks around appointments, flags overlaps and lists deferred work. It computes one possible schedule and leaves fixed appointments in place. Use **All tasks** to edit completed, upcoming and deferred items. A workspace stores up to 200 tasks in its own local `agenda.json`. Switching the displayed day or work hours recomputes the schedule without changing the saved tasks.
+
+**Daily brief** downloads Markdown. **Calendar** generates a local-time ICS file for scheduled blocks with five-minute reminder requests. Resolve overlaps and prerequisite conflicts first. Review the file and import it into your chosen calendar. Calendar support determines whether alarms fire. Re-export after changing your schedule. There is no automatic calendar synchronization. The agenda stays out of model prompts and encrypted transfers unless you explicitly put it in a draft.

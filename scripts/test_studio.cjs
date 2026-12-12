@@ -9,7 +9,7 @@ const gui = file=>fs.readFileSync(path.join(__dirname,"..","src","gui",file),"ut
 test("Studio controls and classic scripts form one consistent client",()=>{
   const html = gui("index.html"), ids = Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
   assert.equal(ids.length,new Set(ids).size);
-  const scripts = ["core.js","app.js","studio.js"].map(gui).join("\n");
+  const scripts = ["core.js","app.js","studio.js","desk.js"].map(gui).join("\n");
   new Function(scripts);
   for (const [,id] of scripts.matchAll(/\b(?:el|listen)\("([\w-]+)"/g))
     assert.ok(ids.includes(id), "missing "+id);
@@ -62,4 +62,75 @@ test("encrypted transfer roundtrip, tamper and incorrect passphrase",async()=>{
   edit[edit.length-1]^=1;
   await assert.rejects(core.unseal(raw,pass));
   await assert.rejects(core.seal(value,"short"));
+});
+
+const deskCore=require("../src/gui/desk.js");
+const day="2026-12-12", defaults={day,time:"",priority:2,after:"",minutes:25};
+function task(id,title,attrs={}) {
+  return {...defaults,id:String(id).repeat(32),title,done:false,...attrs};
+}
+test("Arabic and English task capture, invalid dates and appointment boundaries",()=>{
+  const now=new Date("2026-12-31T12:00:00");
+  const a=deskCore.parse("بكرا ١٤:٣٠ اجتماع ٣٠د !١",defaults,now);
+  assert.deepEqual(a,{...defaults,title:"اجتماع",minutes:30,day:"2027-01-01",time:"14:30",priority:1,done:false});
+  assert.equal(deskCore.parse("- [ ] Write docs 20m",defaults).minutes,20);
+  for (const entry of ["bad 2027-02-29","late 23:50 60m","bad 0m","!1 20m","31:20 invalid"])
+    assert.throws(()=>deskCore.parse(entry,defaults));
+});
+test("fit prerequisites before appointments and defer work that cannot fit",()=>{
+  const note=task(1,"Prepare",{priority:3,minutes:30});
+  const appointment=task(2,"Talk",{time:"10:00",minutes:45,after:note.id,priority:1});
+  const long=task(3,"Next week",{minutes:90});
+  const short=task(4,"Reply",{minutes:15,after:appointment.id});
+  const plan=deskCore.schedule([long,short,appointment,note],day,"09:00","11:00");
+  assert.deepEqual(plan.slots.map(x=>x.task.id),[note.id,appointment.id,short.id]);
+  assert.equal(plan.blocked[0].task.id,long.id);
+  assert.equal(plan.notes.length,0);
+  assert.equal(plan.total,90);
+  assert.equal(plan.slots[2].at,645);
+  assert.match(deskCore.summary(plan),/Deferred/);
+});
+test("no silent rescheduling of missed appointments and conflicting calendar events",()=>{
+  const plan=deskCore.schedule([task(1,"Past",{time:"08:00",day:"2026-12-10"}),
+    task(2,"Call",{time:"13:00"}),task(3,"Demo",{time:"13:10"})],day,"09:00","18:00");
+  assert.equal(plan.blocked.length,1);
+  assert.match(plan.notes.join(" "),/Overlap/);
+  assert.throws(()=>deskCore.calendar(plan));
+  const pending=task(4,"First",{day:"2026-12-20"});
+  const child=task(5,"Second",{after:pending.id});
+  assert.equal(deskCore.schedule([pending,child],day,"09:00","18:00").blocked.length,1);
+});
+test("calendar uses local wall time, stable IDs, alarms, UTF-8 folding and escaped descriptions",()=>{
+  const plan=deskCore.schedule([task(2,"تجربة ".repeat(15)+";a,b\r\nEND:VEVENT")],day,"10:00","11:00");
+  const raw=deskCore.calendar(plan,new Date("2026-12-11T20:00:00Z"));
+  assert.ok(raw.split("\r\n").every(line=>Buffer.byteLength(line)<=75));
+  const text=raw.replaceAll("\r\n ","");
+  assert.equal(text.match(/\r\nEND:VEVENT\r\n/g).length,1);
+  assert.ok(text.includes("\\;a\\,b\\nEND:VEVENT"));
+  assert.match(text,/DTSTART:20261212T100000\r\nDTEND:20261212T102500/);
+  assert.match(text,/DTSTAMP:20261211T200000Z/);
+  assert.match(text,/TRIGGER:-PT5M/);
+});
+test("local proposals stay within staged paths and literal substitutions are reversible",()=>{
+  const base=[{path:"a.py",content:"amount + amount",expected_sha256:"base1"},
+    {path:"b.py",content:"amount",expected_sha256:"base2"}];
+  const batch=deskCore.literal(base,"amount","$&");
+  assert.equal(batch[0].content,"$& + $&");
+  assert.equal(base[1].content,"amount");
+  const entry={path:"a.py",content:"total",expected_sha256:"forged"};
+  const result=deskCore.proposal(JSON.stringify({files:[entry]}),base);
+  assert.equal(result[0].expected_sha256,"base1");
+  assert.equal(result[1].content,"amount");
+  for (const files of [[entry,entry],[{...entry,path:"unknown"}],[{...entry,content:"💻".repeat(1100)}]])
+    assert.throws(()=>deskCore.proposal(JSON.stringify({files}),base));
+});
+test("generated daily agendas never overlap flexible tasks or lose due tasks",()=>{
+  for (let seed=1;seed<=100;seed++) {
+    const items=Array.from({length:16},(_,i)=>task(i+1,"task "+i,
+      {minutes:5+((seed*17+i*7)%65),priority:1+(i%3)}));
+    items[7].time="12:00";
+    const p=deskCore.schedule(items,day,"08:30","17:00");
+    assert.equal(new Set([...p.slots,...p.blocked].map(s=>s.task.id)).size,items.length);
+    for (let i=1;i<p.slots.length;i++) assert.ok(p.slots[i-1].stop<=p.slots[i].at);
+  }
 });

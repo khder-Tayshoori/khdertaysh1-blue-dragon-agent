@@ -93,3 +93,28 @@ iframe{width:100%;height:320px;background:white;border:0}
   body>header,aside,main>*{display:none!important}
   #print{display:block!important;white-space:pre-wrap;overflow-wrap:anywhere}
 }
+fieldset{min-width:0;min-inline-size:0;margin:16px 0;padding:14px;border:1px solid var(--border);border-radius:14px}
+legend,#dayStats{color:var(--accent);font-weight:600}
+.event,.issue{overflow-wrap:anywhere}
+#groupDiff,#staged textarea{font:14px/1.65 ui-monospace,monospace}
+#groupDiff{max-height:55vh;overflow:auto}
+#staged textarea{min-height:180px}
+#sets .bar,#staged .bar{border-bottom:1px solid var(--border);padding:8px 0}
+#sets span,#staged span{flex:1;min-width:120px;overflow-wrap:anywhere}
+.event{display:grid;grid-template-columns:8rem minmax(0,1fr) auto;align-items:center;gap:8px;
+       border-left:3px solid #3277f8;background:var(--panel);margin:8px 0;padding:10px;border-radius:6px}
+.event.fixed{border-left-color:#66dfc4}
+.event time{font-size:.92rem;font-variant-numeric:tabular-nums;color:#aac7ff}
+.event small{display:block;color:var(--dim)}
+.event button{font-size:.9rem;padding:6px 11px}
+.event .bar{margin:0}
+.issue{color:#ffd6a8;padding:6px 0}
+#schedule,#allTasks,#conflicts{max-height:58dvh;overflow:auto}
+#backlog summary{font-weight:600}
+@media(max-width:600px){
+  .event{grid-template-columns:1fr minmax(0,auto)}
+  .event time{grid-column:1/-1}
+  .event .bar{grid-column:1/-1}
+  #staged textarea{font-size:16px}
+  nav button[aria-pressed=true]{position:relative}
+}

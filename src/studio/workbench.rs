@@ -77,9 +77,7 @@ pub(super) fn changes(tools: &ToolBox, dir: &Path, op: &str, data: &Value) -> Re
         verify(id, &record)?;
         return edits::parent_action(tools, &dir, id, &record, "rollback_edits");
     }
-    let proposal = edits::propose(tools, data, |path| {
-        path.starts_with(tools.workspace_root())
-    })?;
+    let proposal = edits::propose(tools, data, |path| path.starts_with(tools.workspace_root()))?;
     if op == "preview_set" {
         let mut random = [0; 12];
         getrandom::fill(&mut random).map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -130,7 +128,10 @@ fn validate(items: &[Task]) -> Result<()> {
         ensure!(day.to_string() == task.day, "Invalid date");
         if !task.time.is_empty() {
             let time = NaiveTime::parse_from_str(&task.time, "%H:%M")?;
-            ensure!(time.format("%H:%M").to_string() == task.time, "Invalid time");
+            ensure!(
+                time.format("%H:%M").to_string() == task.time,
+                "Invalid time"
+            );
         }
     }
     for task in items {
