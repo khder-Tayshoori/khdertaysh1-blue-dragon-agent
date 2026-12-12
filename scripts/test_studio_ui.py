@@ -13,7 +13,8 @@ const state={revision:1,session:"phone",workspace:"demo",model:"local",rows:[],
 const file={path:"a.py",sha256:"1".repeat(64),content:"def demo():\n    return 3\n"};
 const guide = {path:"a.py",items:[{kind:"function",name:"demo",line:1}]};
 const fixtures={
-  agenda:{revision:0,items:[]},change_history:[],
+  preferences:{revision:0,text:""}, person_apps:{services:[],configured:[],linked:[],offline:true,log:[]},
+  person_chat:{text:"Personal fixture"},agenda:{revision:0,items:[]},change_history:[],
   check_draft:{path:"a.py",language:"Python",has_errors:true,errors:[{line:2,byte_column:3,kind:"ERROR"}]},
   list:{files:["a.py"]},read:file,history:[],skills:{skills:[]},catalog:[["documentation","Write."]],
   notes:{revision:0,text:"تجربة"},graph:{coverage:{indexed_files:1},files:[guide]},
@@ -36,8 +37,8 @@ window.addEventListener("load", async()=>{
   const get=id=>document.getElementById(id);
   const check=(ok,label)=>{if(!ok)throw Error(label)};
   try {
-    check(get("views").children.length===9,"navigation");
-    for(const name of ["Files","Changes","Today","Memory","Graph","Review","Transfer","Compare","Chat"]){
+    check(get("views").children.length===11,"navigation");
+    for(const name of ["Files","Changes","Today","Talk","Apps","Memory","Graph","Review","Transfer","Compare","Chat"]){
       await showPage(name);
       if(name==="Files"){await openFile(file.path);check(get("editor").value===file.content,"read")}
       if(name==="Memory")check(get("notes").value==="تجربة","notes");
@@ -47,6 +48,50 @@ window.addEventListener("load", async()=>{
     }
     await showPage("Files");
     const settle=async()=>{for(let i=0;i<35;i++)await Promise.resolve();};
+    await showPage("Talk");
+    get("say").value="مرحبا";get("askPrivate").click();await settle();
+    check(get("conversation").textContent.includes("Personal fixture"),"personal chat");
+    check(state.rows.length===0,"conversation isolation");
+    let mic,started=0,played=0;
+    window.SpeechRecognition=class {
+      processLocally=false;
+      start(){mic=this;started++}
+      abort(){}
+    };
+    window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}};
+    Object.defineProperty(window,"speechSynthesis",{configurable:true,value:{
+      getVoices:()=>[{name:"Test",lang:"ar-SY",localService:true}],
+      speak:u=>{played++;queueMicrotask(()=>u.onend())},cancel:()=>{}
+    }});
+    get("continueCall").checked=true;
+    get("speakNow").click();await settle();
+    check(mic?.processLocally && mic.lang==="ar-SY","local microphone");
+    mic.onresult({results:[[{transcript:"مرحبا مجددا"}]]});await settle();
+    check(started===2 && played===1,"speak then resume");
+    get("endCall").click();await settle();
+    mic.onresult({results:[[{transcript:"stale voice"}]]});await settle();
+    check(!get("conversation").textContent.includes("stale voice"),"late callback discarded");
+    check(document.documentElement.scrollWidth<=innerWidth+1,"voice controls");
+    get("talkReset").click();await settle();
+    await showPage("Apps");check(get("appPolicy").textContent.includes("Local only"),"offline account gate");
+    fixtures.person_apps={services:[{slug:"gmail",name:"Gmail",read:["GMAIL_FETCH_EMAILS"],write:[]}],
+      configured:["gmail"],linked:["gmail"],log:[]};
+    fixtures.person_status={status:"ACTIVE"};
+    fixtures.person_schema={fields:{properties:{query:{type:"string"}}}};
+    fixtures.person_prepare={nonce:"fixture",action:"GMAIL_FETCH_EMAILS",arguments:{query:"in:inbox"}};
+    fixtures.person_confirm={display:"Review my mail"};
+    await apps.go("gmail","GMAIL_FETCH_EMAILS");
+    get("appForm").requestSubmit();await settle();
+    check(!get("operationReview").hidden && get("appResponse").hidden,"preview before execution");
+    get("appFields").querySelector("input").dispatchEvent(new Event("input"));
+    check(get("operationReview").hidden,"edits invalidate approval");
+    get("appForm").requestSubmit();await settle();
+    get("approveAction").click();await settle();
+    check(!get("appResponse").hidden && get("appOutput").value==="Review my mail","account response");
+    get("toReply").click();await settle();
+    check(get("say").value.includes("Review my mail") && !get("conversation").textContent,"manual transfer");
+    get("talkReset").click();await settle();
+    await showPage("Files");
     get("checkSyntax").click(); await settle();
     check(get("syntaxInfo").textContent.includes("New syntax issue"),"syntax feedback");
     get("syntaxInfo").querySelector("button").click(); await settle();
@@ -81,7 +126,7 @@ window.addEventListener("load", async()=>{
 with TemporaryDirectory() as folder:
     root = Path(folder)
     page = (GUI / "index.html").read_text(encoding="utf8")
-    for name in ("core.js","studio.js","desk.js","app.js","app.css"):
+    for name in ("core.js","studio.js","desk.js","apps.js","talk.js","app.js","app.css"):
         shutil.copyfile(GUI / name,root / name)
         page=page.replace('"/'+name+'"','"'+name+'"')
     (root / "index.html").write_text(page.replace("</head>","<script>"+FIXTURE+"</script></head>"),encoding="utf8")

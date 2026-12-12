@@ -52,10 +52,10 @@ let filePaths = [], versions = [], graphData, graphEdges, report, pending, usage
 const notice = text => { el("notice").textContent = text; };
 const dirty = () => editorFile && el("editor").value !== editorFile.content.replace(/\r\n?/g,"\n");
 const notesDirty = () => notesRecord && el("notes").value !== notesRecord.text;
-const discard = () => !(dirty() || notesDirty() || desk.dirty() || el("prompt").value) ||
+const discard = () => !(dirty() || notesDirty() || desk.dirty() || talk.dirty() || el("prompt").value) ||
   confirm("Discard unsaved editor, change set, task, notes and message drafts?");
 window.addEventListener("beforeunload",e => {
-  if (dirty() || notesDirty() || desk.dirty()) { e.preventDefault(); e.returnValue = ""; }
+  if (dirty() || notesDirty() || desk.dirty() || talk.dirty()) { e.preventDefault(); e.returnValue = ""; }
 });
 function draft(text) {
   const input = el("prompt");
@@ -76,6 +76,8 @@ function clearProject() {
   clearImages();
 }
 async function showPage(name) {
+  if (active==="Talk" && name!=="Talk") talk.end();
+  if (active==="Apps" && name!=="Apps") apps.leave();
   active = name;
   for (const page of pages) page.hidden = page.dataset.page !== active;
   for (const b of el("views").children) b.setAttribute("aria-pressed", String(b.textContent === name));
@@ -83,6 +85,8 @@ async function showPage(name) {
   if (name === "Memory") await memory();
   if (name === "Graph") await diagram();
   if (name === "Review") await evidence();
+  if (name === "Talk") await talk.open();
+  if (name === "Apps") await apps.open();
   if (name === "Changes" || name === "Today") await desk.open(name);
 }
 window.onStudio = state => {
@@ -99,6 +103,8 @@ window.onStudio = state => {
     el("localModel").value = state.model === "local" ? "" : state.model;
     if (!el("views").children.length)
       for (const p of pages) control(el("views"),p.dataset.page,()=>showPage(p.dataset.page));
+    apps.reset();
+    talk.reset(state);
     showPage("Chat");
   }
   el("mode").textContent = (state.offline ? "Local only" : "Agent") +

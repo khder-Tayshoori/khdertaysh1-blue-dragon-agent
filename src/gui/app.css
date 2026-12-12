@@ -125,3 +125,36 @@ legend,#dayStats{color:var(--accent);font-weight:600}
 #syntaxInfo button,#groupChecks button{display:block;margin:8px 0}
 .event .bar{max-width:300px}
 @media(max-width:850px){.event{grid-template-columns:minmax(0,1fr)}.event .bar{max-width:none}}
+
+/* Personal assistant and account review */
+#callBox{display:grid;justify-items:center;gap:12px;padding:22px 12px 18px;border:1px solid #295275;border-radius:18px;background:radial-gradient(ellipse at 50% 0,#123c58,#0b1c31 72%);text-align:center}
+#callBox .bar{justify-content:center;margin:0}
+#callBox label{font-size:.9rem;color:#c6d7ef}
+#voiceGlow{display:flex;align-items:center;justify-content:center;height:84px;width:84px;background:#0c2138;box-shadow:0 0 26px #52d7f934,inset 0 0 15px #52d7f923;border:1px solid #55d0ff80;border-radius:50%;gap:5px}
+#voiceGlow i{width:4px;height:14px;background:var(--accent);border-radius:6px}
+#voiceGlow i:nth-child(2n){height:27px;animation-delay:-.25s}
+#voiceGlow i:nth-child(3){height:40px;animation-delay:-.44s}
+#voiceGlow i:nth-child(4){animation-delay:-.54s}
+#callBox[data-phase=listening] i{background:#71ffd6}
+#callBox[data-phase=thinking] i{background:#febf75}
+@media(prefers-reduced-motion:no-preference){
+ #callBox:is([data-phase=listening],[data-phase=speaking]) i{animation-name:talking;animation-duration:.76s;animation-iteration-count:infinite}
+ @keyframes talking{0%,100%{transform:scaleY(.55)}45%{transform:scaleY(1.25)}}
+}
+[data-page=Talk] .bar label{flex:1 1 160px;min-width:0}
+#conversation{display:grid;gap:.7rem;max-height:54dvh;overflow:auto}
+#conversation article{background:#112339;max-width:96%;padding:.8rem 1rem;border-radius:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+#conversation article:nth-child(odd){background:#153a50;justify-self:end}
+#conversation small,#appGrid small,#appFields small{display:block;color:#b7d4e7}
+#frame{width:auto;max-width:100%;max-height:60dvh;touch-action:none;cursor:crosshair}
+#dailyItems{white-space:pre-wrap}
+#appGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}
+#appGrid button{text-align:left;min-height:80px}
+#appGrid small{margin-top:6px}
+#appFields label{display:block;margin:1rem 0}
+#appFields small{margin-top:-.35rem}
+#appActions a{color:var(--accent);text-decoration:underline}
+#appView,#operationReview{padding:14px;border:1px solid #355574;background:#0c1a2b;border-radius:14px;margin:16px 0}
+#operationReview{border-color:#b68b4b}
+[data-page=Apps],[data-page=Talk]{overflow-wrap:anywhere}
+[data-page=Apps] pre,#passages pre{white-space:pre-wrap;max-height:48dvh;overflow:auto}

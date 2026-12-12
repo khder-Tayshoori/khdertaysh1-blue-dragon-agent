@@ -586,5 +586,5 @@ const desk = typeof document==="undefined" ? null : (() => {
     el("backlog").open=false;
     form();drawSet();
   }
-  return {reset,finished,dirty:warnChanges,open:name=>name==="Today"?reload():history()};
+  return {reset,finished,collect,dirty:warnChanges,open:name=>name==="Today"?reload():history()};
 })();

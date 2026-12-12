@@ -9,7 +9,7 @@ const gui = file=>fs.readFileSync(path.join(__dirname,"..","src","gui",file),"ut
 test("Studio controls and classic scripts form one consistent client",()=>{
   const html = gui("index.html"), ids = Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
   assert.equal(ids.length,new Set(ids).size);
-  const scripts = ["core.js","app.js","studio.js","desk.js"].map(gui).join("\n");
+  const scripts = ["core.js","app.js","studio.js","desk.js","apps.js","talk.js"].map(gui).join("\n");
   new Function(scripts);
   for (const [,id] of scripts.matchAll(/\b(?:el|listen)\("([\w-]+)"/g))
     assert.ok(ids.includes(id), "missing "+id);
@@ -153,5 +153,55 @@ test("2,000 dependency schedules conserve tasks and respect the time window",()=
     }
     assert.equal(p.slots.length+p.blocked.length,25);
     assert.equal(new Set([...p.slots,...p.blocked].map(s=>s.task.id)).size,25);
+  }
+});
+
+const T=require("../src/gui/talk.js"), A=require("../src/gui/apps.js");
+test("spoken shortcuts only open review screens or a local agenda",()=>{
+  assert.equal(T.intent("شو عندي اليوم؟"),"brief");
+  assert.equal(T.intent("افتح البريد"),"inbox");
+  assert.deepEqual(T.intent("ذكرني بكرا ١٤:٣٠ اجتماع"),{task:"بكرا ١٤:٣٠ اجتماع"});
+  assert.deepEqual(T.intent("Remind me Call Alex"),{task:"Call Alex"});
+  for(const text of ["yes","send it","confirm","احذف رسائلي","نفذ الأمر","publish","approve","run tests"])
+    assert.equal(T.intent(text),null);
+});
+test("Arabic and emoji stay intact in speech chunks and recent turns fit by bytes",()=>{
+  const text="هذا سطر للتجربة! 💎".repeat(222);
+  const chunks=T.chunks(text,43);
+  assert.equal(chunks.join(""),text);
+  assert.ok(chunks.every(c=>Array.from(c).length<=43 && c===Buffer.from(c).toString()));
+  const history=Array.from({length:20},(_,i)=>({role:i%2?"assistant":"user",content:text}));
+  const turns=T.turns(history,"التالي");
+  assert.ok(turns.length%2===1 && turns.length<=15 && Buffer.byteLength(JSON.stringify(turns))<=30000);
+  assert.equal(turns.at(-1).content,"التالي");
+  assert.throws(()=>T.turns([],"س".repeat(16000)));
+});
+test("document matching counts distinct normalized words, retains source labels",()=>{
+  const docs=[{label:"a",text:"المشروع"},{label:"b",text:"مَوعِد المشروع FRIDAY"}];
+  assert.equal(T.passages(docs,"موعد المشروع")[0].label,"b");
+  assert.deepEqual(T.passages(docs,"Friday"),[docs[1]]);
+  assert.equal(T.passages(docs,"absent").length,0);
+});
+test("connector forms preserve types, reject broken structured input and filter credential fields",()=>{
+  const fields=A.fields({properties:{text:{type:"string"},n:{type:"integer"},items:{type:"array"},
+    api_key:{type:"string"},flag:{anyOf:[{type:"null"},{type:"boolean"}]}},required:["text"]});
+  assert.equal(fields.length,4);
+  const m=new Map([["n","7"],["items",'["x"]'],["flag","false"]]);
+  assert.throws(()=>A.build(fields,m));
+  m.set("text","رسالة");
+  assert.deepEqual({...A.build(fields,m)},{text:"رسالة",n:7,items:["x"],flag:false});
+  m.set("n","7.3");assert.throws(()=>A.build(fields,m));
+  m.set("n","7");m.set("items","{}");assert.throws(()=>A.build(fields,m));
+});
+test("link policy and connector allowlist",()=>{
+  const origin="https://connect.composio.dev";
+  assert.equal(A.link(origin+"/link/fixture"),origin+"/link/fixture");
+  for(const url of [origin+"/other","https://connect.composio.dev.invalid/link/x","http://connect.composio.dev/link/x","javascript:void(0)"])
+    assert.throws(()=>A.link(url));
+  const services=JSON.parse(gui("services.json"));
+  assert.equal(new Set(services.map(s=>s.slug)).size,15);
+  for(const s of services) {
+    assert.ok(s.read.concat(s.write).length>0);
+    assert.ok(!s.read.some(a=>s.write.includes(a)));
   }
 });

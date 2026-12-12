@@ -638,7 +638,8 @@ mod reliability_tests {
     #[test]
     fn conversation_omits_both_tool_fields() {
         let body = json!({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Hello"}}]});
-        let (base, worker) = crate::test_support::http(vec![("application/json", body.to_string())]);
+        let (base, worker) =
+            crate::test_support::http(vec![("application/json", body.to_string())]);
         let provider = Provider::new(&base, "fixture".into(), None).unwrap();
         let turns = [json!({"role":"user","content":"Hi"})];
         assert_eq!(provider.conversation(&turns).unwrap()["content"], "Hello");
