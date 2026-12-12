@@ -412,7 +412,7 @@ impl Agent {
     }
 
     pub(crate) fn personal_reply(&self, messages: &[Value]) -> Result<Value> {
-        let reply = self.provider.complete(messages, json!([]))?;
+        let reply = self.provider.conversation(messages)?;
         let text = reply["content"]
             .as_str()
             .filter(|text| !text.trim().is_empty())
