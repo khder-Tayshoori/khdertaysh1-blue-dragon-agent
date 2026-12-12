@@ -124,6 +124,21 @@ def run(binary, readonly=False):
                 assert any(f["path"] == "demo.py" for f in studio("graph")["files"])
                 assert studio("evidence")["checks"]["checks"] == []
                 passed("index_and_evidence")
+                review = studio("check_draft", path="demo.py", expected_sha256=old["sha256"],
+                                content="def total():\n    return 1\n")
+                assert not review["has_errors"] and review["added"] == ["total"]
+                assert review["removed"] == ["sample"] and review["language"] == "Python"
+                broken = studio("check_draft", path="demo.py", expected_sha256=old["sha256"],
+                                content="def sample(:\n   return 2\n")
+                assert broken["has_errors"] and not broken["had_errors"]
+                for name, body in (("lib.rs","fn main() {}"),("lib.ts","const x: number = 3;"),
+                                   ("lib.js","let x = 1;"), ("lib.tsx","const Demo = () => <div/>;")):
+                    result = studio("check_draft",path=name,content=body,expected_sha256="absent")
+                    assert not result["has_errors"] and not (root/name).exists()
+                bad_json = studio("check_draft",path="data.json",content="{\n  !",expected_sha256="absent")
+                assert bad_json["has_errors"] and bad_json["errors"][0]["line"] == 2
+                assert file.read_text() == old["content"]
+                passed("syntax_and_declaration_review_without_writes")
                 if readonly:
                     for op in ("save", "checkpoint", "restore", "update_notes", "install",
                                "apply_set", "rollback_set", "update_agenda"):
@@ -192,6 +207,7 @@ def run(binary, readonly=False):
                               content="second\n")]
                 preview = studio("preview_set",files=items)
                 assert "note.md" in preview["diff"] and "demo.py" in preview["diff"]
+                assert not preview["reviews"][0]["has_errors"] and preview["reviews"][1]["unsupported"]
                 assert preview["workspace_writes"] == 0 and studio("change_history") == []
                 request = dict(id=preview["id"],files=items)
 

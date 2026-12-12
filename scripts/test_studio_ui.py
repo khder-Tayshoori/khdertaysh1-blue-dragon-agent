@@ -14,6 +14,7 @@ const file={path:"a.py",sha256:"1".repeat(64),content:"def demo():\n    return 3
 const guide = {path:"a.py",items:[{kind:"function",name:"demo",line:1}]};
 const fixtures={
   agenda:{revision:0,items:[]},change_history:[],
+  check_draft:{path:"a.py",language:"Python",has_errors:true,errors:[{line:2,byte_column:3,kind:"ERROR"}]},
   list:{files:["a.py"]},read:file,history:[],skills:{skills:[]},catalog:[["documentation","Write."]],
   notes:{revision:0,text:"تجربة"},graph:{coverage:{indexed_files:1},files:[guide]},
   evidence:{checks:{checks:[]},coverage:{indexed_files:1,bytes_read:14},plan:{steps:[]}}
@@ -46,6 +47,10 @@ window.addEventListener("load", async()=>{
     }
     await showPage("Files");
     const settle=async()=>{for(let i=0;i<35;i++)await Promise.resolve();};
+    get("checkSyntax").click(); await settle();
+    check(get("syntaxInfo").textContent.includes("New syntax issue"),"syntax feedback");
+    get("syntaxInfo").querySelector("button").click(); await settle();
+    check(get("editor").selectionStart===file.content.indexOf("    return"),"jump to line");
     get("stageFile").click(); await settle();
     check(get("staged").querySelector("textarea")?.value===file.content,"stage");
     get("findWord").value="return 3";get("replaceWord").value="return 5";
@@ -60,6 +65,11 @@ window.addEventListener("load", async()=>{
     check(get("schedule").querySelectorAll(".event").length===2,"two time blocks");
     check(get("schedule").textContent.includes("14:30"),"Arabic appointment");
     get("schedule").querySelector("button").click(); await settle();
+    check(!get("focusPanel").hidden,"focus start");
+    get("pauseFocus").click(); await settle();
+    check(get("pauseFocus").textContent==="Resume","pause timer");
+    get("finishFocus").click(); await settle();
+    check(get("focusPanel").hidden,"focus stop");
     check(get("schedule").querySelectorAll(".event").length===1,"mark complete");
     check(document.documentElement.scrollWidth<=innerWidth+1,"calendar overflow");
     check(!get("local").hidden,"offline controls");

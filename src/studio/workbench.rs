@@ -9,6 +9,24 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+pub(super) fn inspect(tools: &ToolBox, data: &Value) -> Result<Value> {
+    let path = field(data, "path")?;
+    let content = field(data, "content")?;
+    ensure!(content.len() <= 131_072, "Draft exceeds 128 KiB");
+    let base = if data["expected_sha256"] == "absent" {
+        None
+    } else {
+        let file = tools.read_file(path)?;
+        ensure!(
+            file["sha256"] == data["expected_sha256"],
+            "File changed on disk. Reopen before checking"
+        );
+        Some(file)
+    };
+    let old = base.as_ref().and_then(|f| f["content"].as_str());
+    crate::intelligence::code::draft_review(path, old, content)
+}
+
 fn fingerprint(proposal: &Value) -> Result<String> {
     let mut files = proposal["files"].clone();
     for item in files.as_array_mut().context("Missing change list")? {
@@ -84,6 +102,11 @@ pub(super) fn changes(tools: &ToolBox, dir: &Path, op: &str, data: &Value) -> Re
         let id = format!("{}{}", &hash(&random)[..24], fingerprint(&proposal)?);
         let mut response = edits::parent_action(tools, &dir, &id, &proposal, "review_edits")?;
         response["id"] = json!(id);
+        let mut reviews = Vec::new();
+        for file in proposal["files"].as_array().context("Missing drafts")? {
+            reviews.push(inspect(tools, file)?);
+        }
+        response["reviews"] = json!(reviews);
         return Ok(response);
     }
     ensure!(op == "apply_set", "Unknown operation");

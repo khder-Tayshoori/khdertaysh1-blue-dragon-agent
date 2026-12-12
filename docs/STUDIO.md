@@ -130,3 +130,11 @@ The selected task date applies unless a line contains `today`, `tomorrow`, `ال
 Use **Start after** to specify a prerequisite. The board rejects cycles, schedules flexible tasks around appointments, flags overlaps and lists deferred work. It computes one possible schedule and leaves fixed appointments in place. Use **All tasks** to edit completed, upcoming and deferred items. A workspace stores up to 200 tasks in its own local `agenda.json`. Switching the displayed day or work hours recomputes the schedule without changing the saved tasks.
 
 **Daily brief** downloads Markdown. **Calendar** generates a local-time ICS file for scheduled blocks with five-minute reminder requests. Resolve overlaps and prerequisite conflicts first. Review the file and import it into your chosen calendar. Calendar support determines whether alarms fire. Re-export after changing your schedule. There is no automatic calendar synchronization. The agenda stays out of model prompts and encrypted transfers unless you explicitly put it in a draft.
+
+## Inspect drafts before writing
+
+Select **Check draft** in the single-file editor. A group preview runs the same checks on its changed files. The local parser supports Rust, Python, JavaScript, TypeScript, TSX and JSON. It compares the draft with the current on-disk version. For supported source files the result lists up to 24 added and removed declaration names each. When the parser provides a location, tap it to select the line. The panel marks unsupported formats and incomplete analyses. Compare again after an edit.
+
+For a syntax error in offline mode, **Prepare local repair request** places the source and diagnostics in Chat for review. Only Send dispatches the request. Parsing does not run code, resolve types, or validate behavior. Always run relevant project tests before relying on the change.
+
+**Focus** on an open task starts a timer across Studio tabs. Pause and resume as needed. Timer expiry leaves the task open until you mark it done. The timer lives in this page. Leaving Studio, changing the project or closing the tab stops the timer. For reminders outside the page, use the calendar export.

@@ -118,3 +118,10 @@ legend,#dayStats{color:var(--accent);font-weight:600}
   #staged textarea{font-size:16px}
   nav button[aria-pressed=true]{position:relative}
 }
+#focusPanel{background:#102d3e;color:#bdfff1;border:1px solid #337870;border-radius:14px;padding:0 12px;margin:12px 0}
+#focusTime{font-variant-numeric:tabular-nums;font-size:1.2rem}
+#focusLabel{flex:1;min-width:110px;overflow-wrap:anywhere}
+#syntaxInfo,#groupChecks{overflow-wrap:anywhere}
+#syntaxInfo button,#groupChecks button{display:block;margin:8px 0}
+.event .bar{max-width:300px}
+@media(max-width:850px){.event{grid-template-columns:minmax(0,1fr)}.event .bar{max-width:none}}

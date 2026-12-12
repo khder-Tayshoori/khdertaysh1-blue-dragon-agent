@@ -34,6 +34,11 @@
       <button id="deny">Deny</button> <button id="allow">Approve once</button>
     </section>
     <div id="notice" role="status"></div>
+    <section id="focusPanel" hidden>
+      <div class="bar"><strong id="focusTime"></strong><span id="focusLabel" dir="auto"></span>
+        <button id="pauseFocus">Pause</button><button id="finishFocus">Mark done</button><button id="stopFocus">Stop</button>
+      </div>
+    </section>
     <section data-page="Chat">
       <h1>Conversation</h1>
       <section id="history" aria-label="Conversation"></section>
@@ -58,7 +63,8 @@
         <div>
           <div id="filename">Choose an existing UTF-8 file</div>
           <textarea rows="15" spellcheck="false" aria-label="File contents" id="editor" disabled></textarea>
-          <div class="bar"><button id="save" class="primary">Review edit</button><button id="stageFile">Add to Changes</button><button id="checkpoint">Checkpoint</button><button id="undo">Undo edit</button></div>
+          <div class="bar"><button id="save" class="primary">Review edit</button><button id="checkSyntax">Check draft</button><button id="stageFile">Add to Changes</button><button id="checkpoint">Checkpoint</button><button id="undo">Undo edit</button></div>
+          <div id="syntaxInfo" role="status"></div>
           <p class="hint">A checkpoint is saved before each direct edit to an existing file. Up to 64 versions per workspace.</p>
           <details><summary>HTML preview · no scripts or network</summary><iframe title="Isolated document preview" sandbox="" id="preview"></iframe></details>
           <h2>File history</h2>
@@ -89,6 +95,7 @@
           <div class="bar"><button id="draftChanges">Prepare request</button><button id="useProposal">Load last reply</button></div>
         </details>
         <div class="bar"><button id="previewSet">Compare with disk</button><button id="applySet" class="primary" disabled>Review and apply</button></div>
+        <div id="groupChecks" role="status"></div>
         <pre id="groupDiff"></pre>
       </fieldset>
       <h2>Change history</h2>

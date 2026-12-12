@@ -121,6 +121,7 @@ pub fn request(
         "list" => tools.list_files(data["path"].as_str().unwrap_or(".")),
         "read" => tools.read_file(path()?),
         "notes" => notes(&dir),
+        "check_draft" => workbench::inspect(tools, data),
         "agenda" => workbench::agenda(&dir, None),
         "update_agenda" => {
             ensure!(writable, "Read-only session");

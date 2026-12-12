@@ -148,6 +148,14 @@ fn grammar(path: &str) -> Option<(&'static str, Language)> {
     }
 }
 pub(crate) fn parse(path: &str, body: &str) -> Result<(String, Vec<Item>, bool, bool, bool)> {
+    parse_with_issues(path, body, &mut Vec::new())
+}
+
+fn parse_with_issues(
+    path: &str,
+    body: &str,
+    issues: &mut Vec<Value>,
+) -> Result<(String, Vec<Item>, bool, bool, bool)> {
     let Some((language, grammar)) = grammar(path) else {
         return Ok(("text".into(), Vec::new(), false, false, false));
     };
@@ -174,6 +182,10 @@ pub(crate) fn parse(path: &str, body: &str) -> Result<(String, Vec<Item>, bool, 
             break;
         }
         let kind = node.kind();
+        if issues.len() < 8 && (node.is_error() || node.is_missing()) {
+            let pos = node.start_position();
+            issues.push(json!({"line":pos.row + 1,"byte_column":pos.column + 1,"kind":kind}));
+        }
         let mut next_scope = scope.clone();
         let declaration = matches!(
             kind,
@@ -287,6 +299,47 @@ pub(crate) fn parse(path: &str, body: &str) -> Result<(String, Vec<Item>, bool, 
         depth_ok,
     ))
 }
+
+/// Compare in-memory drafts without evaluating code or loading a project toolchain.
+pub(crate) fn draft_review(path: &str, before: Option<&str>, after: &str) -> Result<Value> {
+    if path.to_ascii_lowercase().ends_with(".json") {
+        let prior = before.is_some_and(|s| serde_json::from_str::<Value>(s).is_err());
+        let errors: Vec<_> = serde_json::from_str::<Value>(after)
+            .err()
+            .map(|e| json!({"line":e.line(),"byte_column":e.column(),"kind":e.to_string()}))
+            .into_iter()
+            .collect();
+        return Ok(json!({"path":path,"language":"JSON","errors":errors,"had_errors":prior,
+            "has_errors":!errors.is_empty()}));
+    }
+    let mut errors = Vec::new();
+    let (language, items, bad, partial, depth) = parse_with_issues(path, after, &mut errors)?;
+    if language == "text" {
+        return Ok(json!({"path":path,"language":language,"unsupported":true}));
+    }
+    let (_, old, prior, clipped, old_depth) = parse(path, before.unwrap_or_default())?;
+    let declarations = |items: Vec<Item>| {
+        items
+            .into_iter()
+            .filter(|i| !matches!(i.kind.as_str(), "call" | "import" | "identifier"))
+            .map(|i| {
+                if i.scope.is_empty() {
+                    i.name
+                } else {
+                    format!("{}::{}", i.scope, i.name)
+                }
+            })
+            .collect::<BTreeSet<_>>()
+    };
+    let left = declarations(old);
+    let right = declarations(items);
+    let added: Vec<_> = right.difference(&left).take(24).collect();
+    let removed: Vec<_> = left.difference(&right).take(24).collect();
+    let limited = partial || clipped || !depth || !old_depth || bad || prior;
+    Ok(json!({"path":path,"language":language,"errors":errors,"had_errors":prior,
+        "has_errors":bad,"limited":limited,"added":added,"removed":removed}))
+}
+
 /// Single-file structural view for both parent and path-scoped delegates.
 /// Reuses the existing bounded parser without scanning/indexing the workspace.
 pub fn outline(

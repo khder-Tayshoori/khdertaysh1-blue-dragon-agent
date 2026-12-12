@@ -153,6 +153,7 @@ async function openFile(path, line=1, force=false) {
   const doc = await studio("read",{path});
   if (n !== readNumber) return;
   editorFile = doc;
+  el("syntaxInfo").replaceChildren();
   el("editor").disabled = false;
   el("editor").readOnly = current.read_only;
   el("filename").textContent = doc.path + " · " + doc.sha256.slice(0,12);
@@ -183,7 +184,7 @@ function refreshPreview() {
   box.srcdoc = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'">' + t.innerHTML;
 }
 el("preview").parentElement.ontoggle = refreshPreview;
-el("editor").oninput = refreshPreview;
+el("editor").oninput = ()=>{el("syntaxInfo").replaceChildren();refreshPreview();};
 function selected() {
   if (!editorFile) throw Error("Choose a file first");
   if (pending) throw Error("An editor change is pending");
@@ -204,6 +205,7 @@ listen("save","click",()=>{
   const f = selected();
   let content = el("editor").value;
   if (f.content.includes("\r\n") && !/(^|[^\r])\n/.test(f.content)) content = content.replaceAll("\n","\r\n");
+  if (el("syntaxInfo").querySelector(".issue") && !confirm("Parser warnings remain. Review the edit anyway?")) return;
   return edit("save",{path:f.path,content});
 });
 listen("checkpoint","click",async()=>{
